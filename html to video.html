@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML2Video Studio — Ubah Semua Animasi HTML ke MP4</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- FFmpeg.wasm v0.11.6 (Single-Thread Compatible untuk Safari iOS & Static Hosting) -->
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+
+  <!-- html-to-image untuk Rasterisasi Universal DOM/CSS/SVG -->
+  <script src="https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js"></script>
+
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #18181b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #52525b;
+    }
+
+    /* Checkerboard pattern untuk stage preview */
+    .stage-bg {
+      background-color: #111114;
+      background-image: 
+        linear-gradient(45deg, #18181c 25%, transparent 25%), 
+        linear-gradient(-45deg, #18181c 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #18181c 75%), 
+        linear-gradient(-45deg, transparent 75%, #18181c 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    .code-editor {
+      tab-size: 2;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Header Navbar -->
+  <header class="border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i data-lucide="clapperboard" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">HTML2Video Studio</h1>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Universal Engine
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400 hidden sm:block">Ubah semua animasi HTML, CSS, Canvas, WebGL & SVG menjadi video MP4</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div id="ffmpegStatusBadge" class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>FFmpeg.wasm Siap</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Status / Error Banner (Non-blocking pengganti alert()) -->
+  <div id="statusBannerContainer" class="max-w-7xl mx-auto px-4 sm:px-6 pt-4 hidden">
+    <div id="statusBanner" class="rounded-xl p-3.5 border flex items-start gap-3 text-sm">
+      <i id="statusBannerIcon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+      <div class="flex-1">
+        <p id="statusBannerTitle" class="font-semibold"></p>
+        <p id="statusBannerMessage" class="text-xs opacity-90 mt-0.5 leading-relaxed"></p>
+      </div>
+      <button id="closeBannerBtn" class="p-1 rounded-lg hover:bg-white/10 transition-colors" aria-label="Tutup pemberitahuan">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- KOLOM KIRI: Input Kode HTML / Upload File / Template (5 Kolom) -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      <div class="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl overflow-hidden flex flex-col flex-1 shadow-xl">
+        
+        <!-- Tabs Sumber HTML -->
+        <div class="flex border-b border-zinc-800 bg-zinc-950/60 p-1.5 gap-1">
+          <button type="button" data-tab="code" class="source-tab flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all bg-zinc-800 text-white shadow-sm">
+            <i data-lucide="code-2" class="w-4 h-4 text-indigo-400"></i>
+            <span>Paste Kode</span>
+          </button>
+          <button type="button" data-tab="upload" class="source-tab flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-purple-400"></i>
+            <span>Upload .HTML</span>
+          </button>
+          <button type="button" data-tab="templates" class="source-tab flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+            <span>Contoh Animasi</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Paste Kode HTML -->
+        <div id="tab-code" class="tab-panel flex-1 flex flex-col p-4 gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-zinc-400">Tempel kode HTML / CSS / JS lengkap Anda:</span>
+            <div class="flex items-center gap-2">
+              <button id="clearCodeBtn" type="button" class="text-xs text-zinc-400 hover:text-red-400 px-2 py-1 rounded-lg hover:bg-zinc-800 transition-colors">
+                Hapus
+              </button>
+              <button id="applyCodeBtn" type="button" class="text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>Terapkan</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="relative flex-1 min-h-[340px] lg:min-h-[440px]">
+            <textarea 
+              id="htmlCodeInput" 
+              spellcheck="false"
+              placeholder="<!DOCTYPE html>&#10;<html>&#10;<head>&#10;  <style>/* Animasi CSS Anda */</style>&#10;</head>&#10;<body>&#10;  <!-- Elemen HTML / Canvas / SVG Anda -->&#10;</body>&#10;</html>"
+              class="code-editor w-full h-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500/70 focus:ring-2 focus:ring-indigo-500/20 rounded-xl p-3.5 font-mono text-xs text-zinc-200 resize-none outline-none transition-all"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-zinc-500">
+            <span id="codeStats">0 baris • 0 karakter</span>
+            <span>Mendukung HTML5, CSS Keyframes, Canvas, WebGL & SVG</span>
+          </div>
+        </div>
+
+        <!-- Tab 2: Upload File .HTML -->
+        <div id="tab-upload" class="tab-panel hidden flex-1 flex flex-col p-4 justify-center">
+          <label id="dropZone" for="htmlFileInput" class="border-2 border-dashed border-zinc-700 hover:border-indigo-500 bg-zinc-950/50 hover:bg-indigo-500/5 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all min-h-[340px]">
+            <div class="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 text-indigo-400">
+              <i data-lucide="file-code-2" class="w-7 h-7"></i>
+            </div>
+            <p class="text-sm font-semibold text-white mb-1">Klik untuk memilih file .html atau seret ke sini</p>
+            <p class="text-xs text-zinc-400 max-w-xs leading-relaxed mb-4">
+              File HTML tunggal yang berisi kode CSS, JavaScript, Canvas, atau SVG akan langsung dimuat dan siap diekspor menjadi video MP4.
+            </p>
+            <span class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition-colors">
+              Pilih Berkas HTML
+            </span>
+            <input id="htmlFileInput" type="file" accept=".html,.htm,text/html" class="hidden" />
+          </label>
+
+          <div id="uploadedFileInfo" class="hidden mt-4 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+              <div class="truncate">
+                <p id="uploadedFileName" class="text-xs font-semibold text-emerald-200 truncate">animasi.html</p>
+                <p id="uploadedFileSize" class="text-[11px] text-emerald-400/80">12 KB</p>
+              </div>
+            </div>
+            <button type="button" id="viewUploadedCodeBtn" class="text-xs font-semibold text-emerald-300 hover:underline shrink-0 ml-2">
+              Lihat Kode
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Galeri Template Siap Uji -->
+        <div id="tab-templates" class="tab-panel hidden flex-1 flex flex-col p-4 gap-3 overflow-y-auto">
+          <p class="text-xs text-zinc-400">Pilih salah satu contoh animasi di bawah ini untuk langsung mencoba proses preview dan ekspor MP4:</p>
+          <div id="templateList" class="grid grid-cols-1 gap-2.5">
+            <!-- Diisi dinamis oleh JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- KOLOM KANAN: Live Preview & Pengaturan Ekspor Video (7 Kolom) -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      
+      <!-- Card 1: Stage Live Preview -->
+      <div class="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-4 py-3 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 bg-zinc-950/50">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+              <i data-lucide="monitor-play" class="w-4 h-4 text-indigo-400"></i>
+              Pratinjau Animasi
+            </span>
+            <span id="detectedEngineBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700/80">
+              Mendeteksi...
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="dimensionPill" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400">
+              1920 × 1080 px
+            </span>
+            <button id="restartPreviewBtn" type="button" title="Ulangi Animasi dari Awal" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Viewport Wrapper yang menyesuaikan skala secara responsif -->
+        <div id="previewStageContainer" class="stage-bg relative w-full h-[260px] sm:h-[330px] flex items-center justify-center overflow-hidden p-4">
+          <div id="previewScaleBox" class="relative shadow-2xl shadow-black/80 ring-1 ring-white/10 overflow-hidden bg-black transition-all duration-200">
+            <iframe 
+              id="previewIframe" 
+              title="Pratinjau Animasi HTML"
+              sandbox="allow-scripts allow-same-origin"
+              class="border-0 block bg-transparent pointer-events-auto"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Konfigurasi Ekspor Video & Tombol Render -->
+      <div class="bg-zinc-900/80 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-400"></i>
+            Pengaturan Ekspor Video MP4
+          </h2>
+          <span class="text-[11px] text-zinc-400">Codec: H.264 (yuv420p)</span>
+        </div>
+
+        <!-- Grid Pengaturan Utama -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          
+          <!-- Resolusi -->
+          <div class="flex flex-col gap-1.5">
+            <label for="resolutionSelect" class="text-xs font-medium text-zinc-400">Resolusi Video</label>
+            <select id="resolutionSelect" class="bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs font-medium text-white outline-none">
+              <option value="720p">720p HD (Cepat)</option>
+              <option value="1080p" selected>1080p FHD (Standar)</option>
+              <option value="2k">2K QHD (Ultra Tajam)</option>
+            </select>
+          </div>
+
+          <!-- Aspek Rasio -->
+          <div class="flex flex-col gap-1.5">
+            <label for="aspectRatioSelect" class="text-xs font-medium text-zinc-400">Aspek Rasio</label>
+            <select id="aspectRatioSelect" class="bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs font-medium text-white outline-none">
+              <option value="16:9" selected>16:9 Landscape</option>
+              <option value="9:16">9:16 Portrait (Reels/TikTok)</option>
+              <option value="1:1">1:1 Square (Feed)</option>
+            </select>
+          </div>
+
+          <!-- Frame Rate (FPS) -->
+          <div class="flex flex-col gap-1.5">
+            <label for="fpsSelect" class="text-xs font-medium text-zinc-400">Frame Rate (FPS)</label>
+            <select id="fpsSelect" class="bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs font-medium text-white outline-none">
+              <option value="60" selected>60 FPS (Mulus & Stabil)</option>
+              <option value="90">90 FPS (Ekstra Halus)</option>
+              <option value="120">120 FPS (ProMotion)</option>
+            </select>
+          </div>
+
+          <!-- Durasi Video (Detik) -->
+          <div class="flex flex-col gap-1.5">
+            <label for="durationInput" class="text-xs font-medium text-zinc-400">Durasi (Detik)</label>
+            <div class="relative flex items-center">
+              <input 
+                id="durationInput" 
+                type="number" 
+                min="1" 
+                max="15" 
+                step="0.5" 
+                value="3"
+                class="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2.5 text-xs font-medium text-white outline-none pr-12"
+              />
+              <span class="absolute right-3 text-[11px] text-zinc-500 pointer-events-none">detik</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Pengaturan Tambahan: Mode Tangkap & Warna Latar Default -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 border-t border-zinc-800/70">
+          <div class="flex flex-col gap-1.5">
+            <label for="captureModeSelect" class="text-xs font-medium text-zinc-400">Mode Mesin Tangkap (Capture Engine)</label>
+            <select id="captureModeSelect" class="bg-zinc-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-zinc-200 outline-none">
+              <option value="auto" selected>Otomatis (Deteksi Cerdas Canvas & DOM)</option>
+              <option value="universal">Universal HTML/CSS/SVG/Hybrid</option>
+              <option value="canvas">Direct Canvas / WebGL Saja (Tercepat)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="bgColorInput" class="text-xs font-medium text-zinc-400">Latar Belakang (Jika HTML Transparan)</label>
+            <div class="flex items-center gap-2">
+              <input id="bgColorInput" type="color" value="#09090b" class="w-9 h-9 rounded-lg bg-zinc-950 border border-zinc-800 cursor-pointer p-0.5" />
+              <span id="bgColorHex" class="text-xs font-mono text-zinc-300 bg-zinc-950 border border-zinc-800 px-3 py-2 rounded-xl flex-1">#09090b</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Estimasi Frame & Peringatan Memori Mobile (Sesuai Checklist Skill) -->
+        <div class="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-3.5 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-zinc-300">
+              <i data-lucide="cpu" class="w-4 h-4 text-indigo-400"></i>
+              <span>Total Frame yang Dirender: <strong id="totalFramesText" class="text-white font-mono">180 frame</strong></span>
+            </div>
+            <span id="memoryLoadBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Beban Memori: Ringan
+            </span>
+          </div>
+
+          <!-- Peringatan Dinamis Kombinasi Berat (2K / 120 FPS / Mobile) -->
+          <div id="mobileMemoryWarning" class="hidden text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5 flex items-start gap-2 mt-1">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+            <p id="mobileMemoryWarningText" class="leading-relaxed">
+              Kombinasi resolusi tinggi atau 120 FPS membutuhkan memori besar. Pada perangkat mobile (seperti Safari iOS), disarankan menggunakan <strong>1080p @ 60 FPS</strong> agar tab tidak kehabisan memori.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tombol Ekspor Utama & Progres Bar -->
+        <div id="exportActionArea" class="flex flex-col gap-3">
+          <button id="startExportBtn" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 hover:from-indigo-500 hover:via-purple-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2.5 transition-all active:scale-[0.99]">
+            <i data-lucide="film" class="w-5 h-5"></i>
+            <span>Export Animasi ke Video MP4</span>
+          </button>
+        </div>
+
+        <!-- Panel Progres Rendering (Muncul saat proses berjalan) -->
+        <div id="renderProgressPanel" class="hidden rounded-xl bg-zinc-950 border border-indigo-500/30 p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+              <span id="renderStageTitle" class="text-xs font-semibold text-white">Mempersiapkan Mesin Render...</span>
+            </div>
+            <span id="renderPercentText" class="text-xs font-mono font-bold text-indigo-400">0%</span>
+          </div>
+
+          <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+            <div id="renderProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-150 rounded-full" style="width: 0%"></div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-zinc-400">
+            <span id="renderDetailText">Menginisialisasi waktu virtual...</span>
+            <button id="cancelExportBtn" type="button" class="text-red-400 hover:text-red-300 font-semibold px-2 py-0.5 rounded hover:bg-red-500/10 transition-colors">
+              Batalkan
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel Hasil Video MP4 -->
+        <div id="videoResultPanel" class="hidden rounded-2xl bg-zinc-950 border border-emerald-500/30 p-4 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <h3 class="text-xs font-semibold text-white">Video MP4 Berhasil Dibuat!</h3>
+                <p id="videoResultMeta" class="text-[11px] text-zinc-400">1920×1080 • 60 FPS • 3.0 detik</p>
+              </div>
+            </div>
+
+            <a id="downloadVideoBtn" href="#" download="animasi-html2video.mp4" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition-colors">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Unduh MP4</span>
+            </a>
+          </div>
+
+          <div class="rounded-xl overflow-hidden bg-black border border-zinc-800 flex items-center justify-center">
+            <video id="resultVideoPlayer" controls playsinline loop class="max-h-[300px] w-auto"></video>
+          </div>
+
+          <!-- Panduan Safari iOS sesuai Checklist Skill -->
+          <div class="text-[11px] text-zinc-400 bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 flex items-start gap-2.5">
+            <i data-lucide="smartphone" class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5"></i>
+            <p class="leading-relaxed">
+              <strong class="text-zinc-200">Tips Pengguna iPhone / iPad (Safari iOS):</strong> Jika menekan tombol <em>Unduh MP4</em> membuka pemutar video di tab baru, ketuk ikon <strong>Bagikan (Share)</strong> di bagian bawah/atas layar lalu pilih <strong>Simpan Video (Save Video)</strong> untuk menyimpannya ke Galeri Foto.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Offscreen Render Container (Untuk Rendering Resolusi Penuh Tanpa Ganggu Layout) -->
+  <div id="offscreenRenderHost" aria-hidden="true" style="position: fixed; left: -10000px; top: 0; pointer-events: none; opacity: 0; z-index: -1;"></div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI STANDAR RESOLUSI & FPS (Sesuai skill_html2video__ffmpeg.md)
+    // =========================================================================
+    const RESOLUTION_PRESETS = {
+      '720p': {
+        id: '720p',
+        label: '720p HD',
+        baseWidth: 1280,
+        baseHeight: 720,
+        jpegQuality: 0.90,
+        crf: 19
+      },
+      '1080p': {
+        id: '1080p',
+        label: '1080p FHD',
+        baseWidth: 1920,
+        baseHeight: 1080,
+        jpegQuality: 0.88,
+        crf: 20
+      },
+      '2k': {
+        id: '2k',
+        label: '2K QHD',
+        baseWidth: 2560,
+        baseHeight: 1440,
+        jpegQuality: 0.85,
+        crf: 21
+      }
+    };
+
+    const FPS_PRESETS = {
+      '60': { id: '60', label: '60 FPS', fps: 60 },
+      '90': { id: '90', label: '90 FPS', fps: 90 },
+      '120': { id: '120', label: '120 FPS', fps: 120 }
+    };
+
+    // Hitung dimensi akhir berdasarkan Preset Resolusi & Aspek Rasio (Selalu genap untuk yuv420p)
+    function computeTargetDimensions(resId, aspectRatio) {
+      const preset = RESOLUTION_PRESETS[resId] || RESOLUTION_PRESETS['1080p'];
+      let w = preset.baseWidth;
+      let h = preset.baseHeight;
+
+      if (aspectRatio === '9:16') {
+        w = preset.baseHeight;
+        h = preset.baseWidth;
+      } else if (aspectRatio === '1:1') {
+        w = preset.baseHeight;
+        h = preset.baseHeight;
+      }
+
+      // Pastikan bilangan genap (wajib untuk libx264 yuv420p)
+      w = Math.floor(w / 2) * 2;
+      h = Math.floor(h / 2) * 2;
+      return { width: w, height: h, jpegQuality: preset.jpegQuality, crf: preset.crf };
+    }
+
+    // =========================================================================
+    // 2. GALERI TEMPLATE CONTOH ANIMASI (CSS, Canvas, SVG, Hybrid)
+    // =========================================================================
+    const ANIMATION_TEMPLATES = [
+      {
+        id: 'css-kinetic',
+        title: 'Tipografi & Kartu Glassmorphism (CSS Keyframes)',
+        badge: 'CSS & DOM',
+        badgeColor: 'text-sky-300 bg-sky-500/15 border-sky-500/30',
+        description: 'Animasi murni HTML & CSS @keyframes dengan efek cahaya bergerak dan tipografi modern.',
+        code: `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #09090b 75%);
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    color: #fff;
+  }
+  .orb {
+    position: absolute;
+    width: 42vmax;
+    height: 42vmax;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.65;
+    animation: floatOrb 3s ease-in-out infinite alternate;
+  }
+  .orb-1 { background: #6366f1; top: -10%; left: 10%; }
+  .orb-2 { background: #ec4899; bottom: -15%; right: 10%; animation-delay: -1.5s; }
+
+  @keyframes floatOrb {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(6vw, 4vh) scale(1.15); }
+  }
+
+  .card {
+    position: relative;
+    z-index: 2;
+    padding: 4.5vmin 6vmin;
+    border-radius: 3vmin;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(20px);
+    text-align: center;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    animation: cardEntrance 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  @keyframes cardEntrance {
+    0% { transform: translateY(30px) scale(0.94); opacity: 0.2; }
+    25% { transform: translateY(0) scale(1); opacity: 1; }
+    80% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-20px) scale(0.97); opacity: 0.2; }
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 1.8vmin;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #a5b4fc;
+    margin-bottom: 1.8vmin;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: 6.5vmin;
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(90deg, #ffffff, #c7d2fe, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  p {
+    margin-top: 2vmin;
+    font-size: 2.3vmin;
+    color: #cbd5e1;
+  }
+</style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="card">
+    <span class="tag">HTML2VIDEO STUDIO</span>
+    <h1>Animasi CSS ke MP4</h1>
+    <p>Dirender mulus pada 60–120 FPS langsung di browser</p>
+  </div>
+</body>
+</html>`
+      },
+      {
+        id: 'canvas-particles',
+        title: 'Gelombang Partikel Kosmik (HTML5 Canvas 2D)',
+        badge: 'Canvas 2D',
+        badgeColor: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+        description: 'Animasi HTML5 Canvas responsif dengan ratusan partikel bercahaya dan koneksi geometris.',
+        code: `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050816; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles = [];
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const count = 90;
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      angle: (i / count) * Math.PI * 2,
+      radiusFactor: 0.15 + (i % 7) * 0.045,
+      speed: 1 + (i % 4) * 0.5,
+      size: 2 + (i % 4),
+      hue: 210 + (i * 1.4)
+    });
+  }
+
+  function loop(now) {
+    const t = now * 0.001;
+    ctx.fillStyle = 'rgba(5, 8, 22, 0.22)';
+    ctx.fillRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const minDim = Math.min(w, h);
+
+    const pts = particles.map((p, idx) => {
+      const a = p.angle + t * p.speed;
+      const wave = Math.sin(t * 3 + idx * 0.3) * (minDim * 0.04);
+      const r = minDim * p.radiusFactor + wave;
+      return {
+        x: cx + Math.cos(a) * r * 1.35,
+        y: cy + Math.sin(a * 1.5) * r,
+        size: p.size * (minDim / 720),
+        hue: (p.hue + t * 40) % 360
+      };
+    });
+
+    for (let i = 0; i < pts.length; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % pts.length];
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = \`hsla(\${p1.hue}, 85%, 65%, 0.35)\`;
+      ctx.lineWidth = Math.max(1, minDim * 0.002);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(p1.x, p1.y, Math.max(1.5, p1.size), 0, Math.PI * 2);
+      ctx.fillStyle = \`hsl(\${p1.hue}, 95%, 70%)\`;
+      ctx.fill();
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+<\/script>
+</body>
+</html>`
+      },
+      {
+        id: 'svg-infographic',
+        title: 'Infografis Vektor & Cincin Progres (SVG + CSS)',
+        badge: 'SVG Vector',
+        badgeColor: 'text-amber-300 bg-amber-500/15 border-amber-500/30',
+        description: 'Animasi garis SVG tajam tanpa pecah di resolusi 2K sekalipun.',
+        code: `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  body {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0c0a09;
+    font-family: system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .wrap {
+    position: relative;
+    width: 46vmin;
+    height: 46vmin;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .ring-bg {
+    fill: none;
+    stroke: #292524;
+    stroke-width: 14;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: url(#grad);
+    stroke-width: 14;
+    stroke-linecap: round;
+    stroke-dasharray: 565.48;
+    stroke-dashoffset: 565.48;
+    animation: fillRing 3s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+  }
+  @keyframes fillRing {
+    0% { stroke-dashoffset: 520; }
+    100% { stroke-dashoffset: 45; }
+  }
+  .center-text {
+    position: absolute;
+    text-align: center;
+    color: #fafaf9;
+  }
+  .num { font-size: 7vmin; font-weight: 800; letter-spacing: -0.03em; }
+  .lbl { font-size: 1.9vmin; color: #a8a29e; text-transform: uppercase; letter-spacing: 0.2em; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <svg viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f59e0b" />
+          <stop offset="100%" stop-color="#ef4444" />
+        </linearGradient>
+      </defs>
+      <circle class="ring-bg" cx="100" cy="100" r="90" />
+      <circle class="ring-progress" cx="100" cy="100" r="90" />
+    </svg>
+    <div class="center-text">
+      <div class="num">92%</div>
+      <div class="lbl">Performa</div>
+    </div>
+  </div>
+</body>
+</html>`
+      },
+      {
+        id: 'hybrid-audio-visualizer',
+        title: 'Audio Spectrum & Judul Lagu (Hybrid Canvas + HTML)',
+        badge: 'Hybrid Canvas + DOM',
+        badgeColor: 'text-purple-300 bg-purple-500/15 border-purple-500/30',
+        description: 'Gabungan latar belakang Canvas spektrum musik dengan overlay teks HTML/CSS.',
+        code: `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 100vw;
+    height: 100vh;
+    background: #090d16;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .overlay {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    color: white;
+    padding: 3vmin 5vmin;
+    border-radius: 2vmin;
+    background: rgba(9, 13, 22, 0.55);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+  }
+  .title { font-size: 5vmin; font-weight: 800; letter-spacing: -0.02em; }
+  .artist { font-size: 2.2vmin; color: #38bdf8; margin-top: 0.8vmin; font-weight: 600; }
+</style>
+</head>
+<body>
+  <canvas id="viz"></canvas>
+  <div class="overlay">
+    <div class="title">MIDNIGHT HORIZON</div>
+    <div class="artist">SYNTHWAVE EDITION • 60 FPS</div>
+  </div>
+<script>
+  const canvas = document.getElementById('viz');
+  const ctx = canvas.getContext('2d');
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function render(now) {
+    const t = now * 0.004;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const bars = 48;
+    const barW = (w / bars) * 0.65;
+    const gap = (w / bars) * 0.35;
+
+    for (let i = 0; i < bars; i++) {
+      const n = Math.sin(t + i * 0.35) * 0.5 + 0.5;
+      const n2 = Math.cos(t * 1.7 - i * 0.2) * 0.5 + 0.5;
+      const barH = (0.12 + n * n2 * 0.68) * h;
+      const x = i * (barW + gap) + gap * 0.5;
+      const y = (h - barH) * 0.5;
+
+      const grad = ctx.createLinearGradient(0, y, 0, y + barH);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(1, '#818cf8');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, barW * 0.5);
+      ctx.fill();
+    }
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+<\/script>
+</body>
+</html>`
+      }
+    ];
+
+    // =========================================================================
+    // 3. VIRTUAL CLOCK & WEBGL DETERMINISTIC SHIM (Untuk Waktu Presisi 60-120 FPS)
+    // =========================================================================
+    const VIRTUAL_CLOCK_SHIM = `
+<script>
+(function() {
+  // Paksa WebGL preserveDrawingBuffer = true agar canvas WebGL/Three.js tidak hitam saat di-capture
+  const origGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+    }
+    return origGetContext.call(this, type, attrs);
+  };
+
+  // Aktifkan mode waktu deterministik hanya saat proses perekaman video berjalan
+  if (!window.__HTML2VIDEO_CAPTURE__) return;
+
+  let virtualTime = 0;
+  const baseDateNow = Date.now();
+  let rafCounter = 1;
+  const rafQueue = new Map();
+  let timerCounter = 1;
+  const timers = new Map();
+
+  // Override performance.now & Date.now
+  const origPerfNow = performance.now.bind(performance);
+  performance.now = function() {
+    return virtualTime;
+  };
+  Date.now = function() {
+    return Math.floor(baseDateNow + virtualTime);
+  };
+
+  // Override requestAnimationFrame
+  window.requestAnimationFrame = function(cb) {
+    const id = rafCounter++;
+    rafQueue.set(id, cb);
+    return id;
+  };
+  window.cancelAnimationFrame = function(id) {
+    rafQueue.delete(id);
+  };
+
+  // Override setTimeout & setInterval
+  window.setTimeout = function(fn, delay, ...args) {
+    const id = timerCounter++;
+    timers.set(id, {
+      fn: typeof fn === 'function' ? () => fn(...args) : new Function(fn),
+      triggerAt: virtualTime + Math.max(0, Number(delay) || 0),
+      interval: null
+    });
+    return id;
+  };
+  window.clearTimeout = function(id) {
+    timers.delete(id);
+  };
+  window.setInterval = function(fn, delay, ...args) {
+    const id = timerCounter++;
+    const step = Math.max(1, Number(delay) || 16);
+    timers.set(id, {
+      fn: typeof fn === 'function' ? () => fn(...args) : new Function(fn),
+      triggerAt: virtualTime + step,
+      interval: step
+    });
+    return id;
+  };
+  window.clearInterval = function(id) {
+    timers.delete(id);
+  };
+
+  // Fungsi utama yang dipanggil mesin render setiap maju 1 frame
+  window.__HTML2VIDEO_STEP_TO__ = function(targetMs) {
+    virtualTime = targetMs;
+
+    // 1. Jalankan timer yang jatuh tempo
+    for (const [id, t] of Array.from(timers.entries())) {
+      if (virtualTime >= t.triggerAt) {
+        try { t.fn(); } catch (e) {}
+        if (t.interval !== null) {
+          t.triggerAt += t.interval;
+        } else {
+          timers.delete(id);
+        }
+      }
+    }
+
+    // 2. Sinkronkan semua CSS Animations & Web Animations API
+    if (document.getAnimations) {
+      try {
+        const anims = document.getAnimations({ subtree: true });
+        for (let i = 0; i < anims.length; i++) {
+          const anim = anims[i];
+          if (anim.playState === 'running') {
+            anim.pause();
+          }
+          anim.currentTime = virtualTime;
+        }
+      } catch (e) {}
+    }
+
+    // 3. Sinkronkan SMIL SVG Animations jika ada
+    const svgs = document.querySelectorAll('svg');
+    for (let i = 0; i < svgs.length; i++) {
+      if (typeof svgs[i].setCurrentTime === 'function') {
+        try { svgs[i].setCurrentTime(virtualTime / 1000); } catch (e) {}
+      }
+    }
+
+    // 4. Jalankan seluruh callback requestAnimationFrame pada frame ini
+    const batch = Array.from(rafQueue.entries());
+    rafQueue.clear();
+    for (let i = 0; i < batch.length; i++) {
+      try {
+        batch[i][1](virtualTime);
+      } catch (e) {}
+    }
+  };
+})();
+<\/script>
+`;
+
+    // =========================================================================
+    // 4. HELPER NORMALISASI HTML & DETEKSI ENGINE
+    // =========================================================================
+    function buildRenderableHtml(rawHtml, isCaptureMode, defaultBgColor) {
+      let html = (rawHtml || '').trim();
+      if (!html) {
+        html = `<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#71717a;font-family:sans-serif;">Masukkan kode HTML untuk melihat pratinjau</div>`;
+      }
+
+      // Jika potongan HTML tanpa tag <html>, bungkus menjadi dokumen HTML5 lengkap
+      if (!/<html[\s>]/i.test(html)) {
+        html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+  </style>
+</head>
+<body>
+${html}
+</body>
+</html>`;
+      }
+
+      const modeFlagScript = `<script>window.__HTML2VIDEO_CAPTURE__ = ${isCaptureMode ? 'true' : 'false'};<\/script>`;
+      const baseStyle = `<style id="__h2v_base_bg">html { background-color: ${defaultBgColor}; }</style>`;
+      const injection = modeFlagScript + baseStyle + VIRTUAL_CLOCK_SHIM;
+
+      if (/<head[\s>]/i.test(html)) {
+        return html.replace(/<head([\s>])/i, `<head$1\n${injection}`);
+      } else if (/<html[\s>]/i.test(html)) {
+        return html.replace(/<html([^>]*)>/i, `<html$1><head>${injection}</head>`);
+      }
+      return injection + html;
+    }
+
+    function detectAnimationType(iframeDoc) {
+      if (!iframeDoc || !iframeDoc.body) return 'universal';
+      const canvases = iframeDoc.querySelectorAll('canvas');
+      if (canvases.length === 1) {
+        // Cek apakah ada elemen teks/DOM terlihat selain canvas
+        const textContent = (iframeDoc.body.innerText || '').trim();
+        const visibleDivs = Array.from(iframeDoc.body.querySelectorAll('div, p, h1, h2, h3, span, svg')).filter(el => {
+          const style = iframeDoc.defaultView.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity || '1') > 0;
+        });
+        if (!textContent && visibleDivs.length === 0) {
+          return 'canvas';
+        }
+      }
+      return 'universal';
+    }
+
+    // =========================================================================
+    // 5. STATE APLIKASI & REFERENSI DOM
+    // =========================================================================
+    const state = {
+      currentCode: ANIMATION_TEMPLATES[0].code,
+      isExporting: false,
+      cancelRequested: false,
+      ffmpegInstance: null,
+      ffmpegLoaded: false,
+      currentVideoUrl: null
+    };
+
+    const els = {
+      statusBannerContainer: document.getElementById('statusBannerContainer'),
+      statusBanner: document.getElementById('statusBanner'),
+      statusBannerIcon: document.getElementById('statusBannerIcon'),
+      statusBannerTitle: document.getElementById('statusBannerTitle'),
+      statusBannerMessage: document.getElementById('statusBannerMessage'),
+      closeBannerBtn: document.getElementById('closeBannerBtn'),
+      ffmpegStatusBadge: document.getElementById('ffmpegStatusBadge'),
+
+      sourceTabs: document.querySelectorAll('.source-tab'),
+      tabPanels: document.querySelectorAll('.tab-panel'),
+      htmlCodeInput: document.getElementById('htmlCodeInput'),
+      codeStats: document.getElementById('codeStats'),
+      clearCodeBtn: document.getElementById('clearCodeBtn'),
+      applyCodeBtn: document.getElementById('applyCodeBtn'),
+
+      dropZone: document.getElementById('dropZone'),
+      htmlFileInput: document.getElementById('htmlFileInput'),
+      uploadedFileInfo: document.getElementById('uploadedFileInfo'),
+      uploadedFileName: document.getElementById('uploadedFileName'),
+      uploadedFileSize: document.getElementById('uploadedFileSize'),
+      viewUploadedCodeBtn: document.getElementById('viewUploadedCodeBtn'),
+
+      templateList: document.getElementById('templateList'),
+
+      previewStageContainer: document.getElementById('previewStageContainer'),
+      previewScaleBox: document.getElementById('previewScaleBox'),
+      previewIframe: document.getElementById('previewIframe'),
+      detectedEngineBadge: document.getElementById('detectedEngineBadge'),
+      dimensionPill: document.getElementById('dimensionPill'),
+      restartPreviewBtn: document.getElementById('restartPreviewBtn'),
+
+      resolutionSelect: document.getElementById('resolutionSelect'),
+      aspectRatioSelect: document.getElementById('aspectRatioSelect'),
+      fpsSelect: document.getElementById('fpsSelect'),
+      durationInput: document.getElementById('durationInput'),
+      captureModeSelect: document.getElementById('captureModeSelect'),
+      bgColorInput: document.getElementById('bgColorInput'),
+      bgColorHex: document.getElementById('bgColorHex'),
+
+      totalFramesText: document.getElementById('totalFramesText'),
+      memoryLoadBadge: document.getElementById('memoryLoadBadge'),
+      mobileMemoryWarning: document.getElementById('mobileMemoryWarning'),
+      mobileMemoryWarningText: document.getElementById('mobileMemoryWarningText'),
+
+      startExportBtn: document.getElementById('startExportBtn'),
+      renderProgressPanel: document.getElementById('renderProgressPanel'),
+      renderStageTitle: document.getElementById('renderStageTitle'),
+      renderPercentText: document.getElementById('renderPercentText'),
+      renderProgressBar: document.getElementById('renderProgressBar'),
+      renderDetailText: document.getElementById('renderDetailText'),
+      cancelExportBtn: document.getElementById('cancelExportBtn'),
+
+      videoResultPanel: document.getElementById('videoResultPanel'),
+      videoResultMeta: document.getElementById('videoResultMeta'),
+      downloadVideoBtn: document.getElementById('downloadVideoBtn'),
+      resultVideoPlayer: document.getElementById('resultVideoPlayer'),
+
+      offscreenRenderHost: document.getElementById('offscreenRenderHost')
+    };
+
+    // =========================================================================
+    // 6. BANNER PEMBERITAHUAN DOM (Tanpa alert() bawaan)
+    // =========================================================================
+    function showBanner(type, title, message) {
+      const styles = {
+        error: {
+          box: 'bg-red-500/10 border-red-500/30 text-red-200',
+          icon: 'alert-circle'
+        },
+        warning: {
+          box: 'bg-amber-500/10 border-amber-500/30 text-amber-200',
+          icon: 'alert-triangle'
+        },
+        info: {
+          box: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200',
+          icon: 'info'
+        },
+        success: {
+          box: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
+          icon: 'check-circle-2'
+        }
+      };
+      const cfg = styles[type] || styles.info;
+      els.statusBanner.className = `rounded-xl p-3.5 border flex items-start gap-3 text-sm ${cfg.box}`;
+      els.statusBannerIcon.setAttribute('data-lucide', cfg.icon);
+      els.statusBannerTitle.textContent = title;
+      els.statusBannerMessage.textContent = message;
+      els.statusBannerContainer.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function hideBanner() {
+      els.statusBannerContainer.classList.add('hidden');
+    }
+
+    els.closeBannerBtn.addEventListener('click', hideBanner);
+
+    // =========================================================================
+    // 7. NAVIGASI TAB, EDITOR KODE, UPLOAD FILE & GALERI TEMPLATE
+    // =========================================================================
+    function switchTab(tabName) {
+      els.sourceTabs.forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'source-tab flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all bg-zinc-800 text-white shadow-sm'
+          : 'source-tab flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50';
+      });
+      els.tabPanels.forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+    }
+
+    els.sourceTabs.forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function updateCodeStats() {
+      const val = els.htmlCodeInput.value || '';
+      const lines = val ? val.split('\n').length : 0;
+      els.codeStats.textContent = `${lines} baris • ${val.length.toLocaleString('id-ID')} karakter`;
+    }
+
+    function setHtmlSource(code, autoPreview = true) {
+      state.currentCode = code;
+      els.htmlCodeInput.value = code;
+      updateCodeStats();
+      if (autoPreview) {
+        refreshPreview();
+      }
+    }
+
+    els.htmlCodeInput.addEventListener('input', () => {
+      state.currentCode = els.htmlCodeInput.value;
+      updateCodeStats();
+    });
+
+    els.applyCodeBtn.addEventListener('click', () => {
+      state.currentCode = els.htmlCodeInput.value;
+      refreshPreview();
+    });
+
+    els.clearCodeBtn.addEventListener('click', () => {
+      setHtmlSource('', true);
+    });
+
+    // Penanganan Upload File .html (Klik & Drag-and-Drop)
+    function handleUploadedFile(file) {
+      if (!file) return;
+      if (!file.name.match(/\.(html|htm)$/i) && file.type !== 'text/html') {
+        showBanner('warning', 'Format Berkas Tidak Didukung', 'Harap unggah berkas dengan ekstensi .html atau .htm.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        setHtmlSource(content, true);
+        els.uploadedFileName.textContent = file.name;
+        els.uploadedFileSize.textContent = `${(file.size / 1024).toFixed(1)} KB • Siap diekspor`;
+        els.uploadedFileInfo.classList.remove('hidden');
+        hideBanner();
+      };
+      reader.onerror = () => {
+        showBanner('error', 'Gagal Membaca Berkas', 'Terjadi kesalahan saat membaca file HTML dari perangkat Anda.');
+      };
+      reader.readAsText(file);
+    }
+
+    els.htmlFileInput.addEventListener('change', (e) => {
+      handleUploadedFile(e.target.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(evtName => {
+      els.dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        els.dropZone.classList.add('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+      els.dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        els.dropZone.classList.remove('border-indigo-500', 'bg-indigo-500/10');
+      });
+    });
+
+    els.dropZone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      handleUploadedFile(file);
+    });
+
+    els.viewUploadedCodeBtn.addEventListener('click', () => {
+      switchTab('code');
+    });
+
+    // Render Galeri Template
+    function renderTemplateGallery() {
+      els.templateList.innerHTML = '';
+      ANIMATION_TEMPLATES.forEach(tpl => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'text-left p-3.5 rounded-xl bg-zinc-950/80 hover:bg-zinc-800/80 border border-zinc-800 hover:border-indigo-500/50 transition-all flex flex-col gap-1.5 group';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-white group-hover:text-indigo-300 transition-colors">${tpl.title}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${tpl.badgeColor}">${tpl.badge}</span>
+          </div>
+          <p class="text-[11px] text-zinc-400 leading-relaxed">${tpl.description}</p>
+        `;
+        card.addEventListener('click', () => {
+          setHtmlSource(tpl.code, true);
+          switchTab('code');
+        });
+        els.templateList.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 8. LIVE PREVIEW STAGE & SCALING RESPONSIF
+    // =========================================================================
+    function updateStageScale() {
+      const resId = els.resolutionSelect.value;
+      const aspect = els.aspectRatioSelect.value;
+      const { width, height } = computeTargetDimensions(resId, aspect);
+
+      els.dimensionPill.textContent = `${width} × ${height} px`;
+
+      const containerRect = els.previewStageContainer.getBoundingClientRect();
+      const availW = Math.max(120, containerRect.width - 32);
+      const availH = Math.max(120, containerRect.height - 32);
+
+      const scale = Math.min(availW / width, availH / height);
+
+      els.previewScaleBox.style.width = `${Math.round(width * scale)}px`;
+      els.previewScaleBox.style.height = `${Math.round(height * scale)}px`;
+
+      els.previewIframe.style.width = `${width}px`;
+      els.previewIframe.style.height = `${height}px`;
+      els.previewIframe.style.transform = `scale(${scale})`;
+      els.previewIframe.style.transformOrigin = 'top left';
+    }
+
+    function refreshPreview() {
+      updateStageScale();
+      const docHtml = buildRenderableHtml(state.currentCode, false, els.bgColorInput.value);
+      els.previewIframe.srcdoc = docHtml;
+
+      els.previewIframe.onload = () => {
+        try {
+          const detected = detectAnimationType(els.previewIframe.contentDocument);
+          if (detected === 'canvas') {
+            els.detectedEngineBadge.textContent = 'Terdeteksi: Canvas / WebGL (Cepat)';
+            els.detectedEngineBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          } else {
+            els.detectedEngineBadge.textContent = 'Terdeteksi: Universal HTML / CSS / SVG';
+            els.detectedEngineBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+          }
+        } catch (e) {
+          els.detectedEngineBadge.textContent = 'Mode Universal Siap';
+        }
+      };
+    }
+
+    els.restartPreviewBtn.addEventListener('click', refreshPreview);
+
+    const resizeObserver = new ResizeObserver(() => {
+      updateStageScale();
+    });
+    resizeObserver.observe(els.previewStageContainer);
+
+    // =========================================================================
+    // 9. KALKULATOR ESTIMASI FRAME & PERINGATAN MEMORI MOBILE
+    // =========================================================================
+    function updateExportEstimator() {
+      const resId = els.resolutionSelect.value;
+      const fps = parseInt(els.fpsSelect.value, 10) || 60;
+      let duration = parseFloat(els.durationInput.value) || 3;
+      if (duration < 0.5) duration = 0.5;
+      if (duration > 15) duration = 15;
+
+      const totalFrames = Math.max(1, Math.round(duration * fps));
+      els.totalFramesText.textContent = `${totalFrames.toLocaleString('id-ID')} frame`;
+
+      const isHeavyCombo = resId === '2k' || fps >= 90 || totalFrames > 450;
+      const isExtremeCombo = (resId === '2k' && fps >= 90) || totalFrames > 720;
+
+      if (isExtremeCombo) {
+        els.memoryLoadBadge.textContent = 'Beban Memori: Sangat Berat';
+        els.memoryLoadBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30';
+        els.mobileMemoryWarning.classList.remove('hidden');
+        els.mobileMemoryWarningText.innerHTML = `Anda akan merender <strong>${totalFrames} frame</strong> pada resolusi tinggi. Pada browser HP (terutama Safari iOS), batas memori tab sekitar 1–1.5 GB. Jika proses terasa lambat atau tab memuat ulang, turunkan ke <strong>1080p @ 60 FPS</strong>.`;
+      } else if (isHeavyCombo) {
+        els.memoryLoadBadge.textContent = 'Beban Memori: Menengah';
+        els.memoryLoadBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        els.mobileMemoryWarning.classList.remove('hidden');
+        els.mobileMemoryWarningText.innerHTML = `Kombinasi <strong>${resId.toUpperCase()} @ ${fps} FPS</strong> menghasilkan gerakan ekstra tajam namun membutuhkan RAM lebih besar pada perangkat mobile.`;
+      } else {
+        els.memoryLoadBadge.textContent = 'Beban Memori: Ringan & Stabil';
+        els.memoryLoadBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        els.mobileMemoryWarning.classList.add('hidden');
+      }
+
+      updateStageScale();
+    }
+
+    [els.resolutionSelect, els.aspectRatioSelect, els.fpsSelect, els.durationInput].forEach(el => {
+      el.addEventListener('change', updateExportEstimator);
+      el.addEventListener('input', updateExportEstimator);
+    });
+
+    els.bgColorInput.addEventListener('input', () => {
+      els.bgColorHex.textContent = els.bgColorInput.value.toLowerCase();
+      refreshPreview();
+    });
+
+    // =========================================================================
+    // 10. INISIALISASI FFMPEG.WASM SINGLE-THREAD (@ffmpeg/core-st)
+    // =========================================================================
+    async function ensureFfmpegReady() {
+      if (state.ffmpegLoaded && state.ffmpegInstance) {
+        return state.ffmpegInstance;
+      }
+
+      if (typeof FFmpeg === 'undefined' || !FFmpeg.createFFmpeg) {
+        throw new Error('Library FFmpeg.wasm gagal dimuat dari CDN. Periksa koneksi internet Anda.');
+      }
+
+      els.renderStageTitle.textContent = 'Memuat Mesin FFmpeg.wasm (Single-Thread)...';
+      els.renderDetailText.textContent = 'Mengunduh modul WebAssembly (~25 MB, hanya sekali)...';
+
+      const { createFFmpeg } = FFmpeg;
+      const ffmpeg = createFFmpeg({
+        log: false,
+        corePath: 'https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js',
+        mainName: 'main'
+      });
+
+      await ffmpeg.load();
+      state.ffmpegInstance = ffmpeg;
+      state.ffmpegLoaded = true;
+
+      els.ffmpegStatusBadge.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>FFmpeg.wasm Aktif</span>
+      `;
+      return ffmpeg;
+    }
+
+    // =========================================================================
+    // 11. PIPELINE EKSPOR UTAMA: DETERMINISTIC CAPTURE + FFMPEG.WASM ENCODING
+    // =========================================================================
+    function canvasToJpegUint8Array(canvas, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            reject(new Error('Gagal mengonversi frame canvas menjadi Blob JPEG.'));
+            return;
+          }
+          try {
+            const arrayBuf = await blob.arrayBuffer();
+            resolve(new Uint8Array(arrayBuf));
+          } catch (err) {
+            reject(err);
+          }
+        }, 'image/jpeg', quality);
+      });
+    }
+
+    // Placeholder 1x1 transparan agar gambar eksternal tanpa CORS tidak menggagalkan html-to-image
+    const TRANSPARENT_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    async function captureSingleFrameUint8(iframeDoc, mode, targetWidth, targetHeight, jpegQuality, offscreenCanvas, offscreenCtx) {
+      if (mode === 'canvas') {
+        const srcCanvas = iframeDoc.querySelector('canvas');
+        if (!srcCanvas) {
+          throw new Error('Elemen <canvas> tidak ditemukan pada kode HTML. Ubah Mode Tangkap ke "Otomatis" atau "Universal".');
+        }
+        // Normalisasi ukuran agar dimensi selalu tepat targetWidth x targetHeight
+        if (srcCanvas.width === targetWidth && srcCanvas.height === targetHeight) {
+          return await canvasToJpegUint8Array(srcCanvas, jpegQuality);
+        } else {
+          offscreenCtx.clearRect(0, 0, targetWidth, targetHeight);
+          offscreenCtx.drawImage(srcCanvas, 0, 0, targetWidth, targetHeight);
+          return await canvasToJpegUint8Array(offscreenCanvas, jpegQuality);
+        }
+      }
+
+      // Mode Universal: Rasterisasi seluruh DOM + CSS + SVG + Canvas campuran
+      if (typeof htmlToImage === 'undefined') {
+        throw new Error('Library rasterisasi DOM (html-to-image) gagal dimuat. Periksa koneksi internet Anda.');
+      }
+
+      let renderedCanvas;
+      try {
+        renderedCanvas = await htmlToImage.toCanvas(iframeDoc.documentElement, {
+          width: targetWidth,
+          height: targetHeight,
+          pixelRatio: 1,
+          cacheBust: false,
+          imagePlaceholder: TRANSPARENT_PIXEL
+        });
+      } catch (err) {
+        // Fallback jika font eksternal (seperti Google Fonts) memblokir akses CSSRules karena CORS
+        renderedCanvas = await htmlToImage.toCanvas(iframeDoc.documentElement, {
+          width: targetWidth,
+          height: targetHeight,
+          pixelRatio: 1,
+          skipFonts: true,
+          cacheBust: false,
+          imagePlaceholder: TRANSPARENT_PIXEL
+        });
+      }
+
+      if (renderedCanvas.width === targetWidth && renderedCanvas.height === targetHeight) {
+        return await canvasToJpegUint8Array(renderedCanvas, jpegQuality);
+      } else {
+        offscreenCtx.clearRect(0, 0, targetWidth, targetHeight);
+        offscreenCtx.drawImage(renderedCanvas, 0, 0, targetWidth, targetHeight);
+        return await canvasToJpegUint8Array(offscreenCanvas, jpegQuality);
+      }
+    }
+
+    async function startExportProcess() {
+      if (state.isExporting) return;
+
+      const rawCode = (state.currentCode || '').trim();
+      if (!rawCode) {
+        showBanner('warning', 'Kode HTML Kosong', 'Silakan tempel kode HTML, unggah file .html, atau pilih salah satu template contoh terlebih dahulu.');
+        return;
+      }
+
+      hideBanner();
+      state.isExporting = true;
+      state.cancelRequested = false;
+
+      // Kunci tombol & tampilkan panel progres
+      els.startExportBtn.disabled = true;
+      els.startExportBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      els.renderProgressPanel.classList.remove('hidden');
+      els.videoResultPanel.classList.add('hidden');
+      els.renderProgressBar.style.width = '2%';
+      els.renderPercentText.textContent = '2%';
+
+      const resId = els.resolutionSelect.value;
+      const aspect = els.aspectRatioSelect.value;
+      const fps = parseInt(els.fpsSelect.value, 10) || 60;
+      let duration = Math.min(15, Math.max(0.5, parseFloat(els.durationInput.value) || 3));
+      const { width, height, jpegQuality, crf } = computeTargetDimensions(resId, aspect);
+      const totalFrames = Math.max(1, Math.round(duration * fps));
+      const frameStepMs = 1000 / fps;
+
+      let renderIframe = null;
+      const writtenFiles = [];
+
+      try {
+        // 1. Muat FFmpeg.wasm Single-Thread
+        const ffmpeg = await ensureFfmpegReady();
+        if (state.cancelRequested) throw new Error('CANCELLED');
+
+        // 2. Siapkan Iframe Terisolasi dengan Ukuran Target Exact (width x height)
+        els.renderStageTitle.textContent = 'Menyiapkan Kanvas & Waktu Virtual...';
+        els.renderDetailText.textContent = `Menginisialisasi viewport ${width}×${height} px...`;
+
+        renderIframe = document.createElement('iframe');
+        renderIframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        renderIframe.style.width = `${width}px`;
+        renderIframe.style.height = `${height}px`;
+        renderIframe.style.border = '0';
+        renderIframe.style.display = 'block';
+
+        els.offscreenRenderHost.innerHTML = '';
+        els.offscreenRenderHost.appendChild(renderIframe);
+
+        const captureHtml = buildRenderableHtml(rawCode, true, els.bgColorInput.value);
+
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('Waktu muat HTML melebihi batas (timeout).')), 15000);
+          renderIframe.onload = () => {
+            clearTimeout(timeout);
+            resolve();
+          };
+          renderIframe.srcdoc = captureHtml;
+        });
+
+        // Beri jeda singkat agar script sinkron awal selesai terpasang
+        await new Promise(r => setTimeout(r, 120));
+        if (state.cancelRequested) throw new Error('CANCELLED');
+
+        const iframeWin = renderIframe.contentWindow;
+        const iframeDoc = renderIframe.contentDocument;
+
+        // Tentukan mode capture (auto -> canvas atau universal)
+        let selectedMode = els.captureModeSelect.value;
+        if (selectedMode === 'auto') {
+          selectedMode = detectAnimationType(iframeDoc);
+        }
+
+        // Siapkan offscreen canvas untuk normalisasi ukuran frame
+        const offscreenCanvas = document.createElement('canvas');
+        offscreenCanvas.width = width;
+        offscreenCanvas.height = height;
+        const offscreenCtx = offscreenCanvas.getContext('2d', { alpha: false });
+
+        // 3. Loop Perekaman Frame Deterministik (0% -> 65% progres)
+        for (let i = 0; i < totalFrames; i++) {
+          if (state.cancelRequested) throw new Error('CANCELLED');
+
+          const currentTimeMs = i * frameStepMs;
+          if (typeof iframeWin.__HTML2VIDEO_STEP_TO__ === 'function') {
+            iframeWin.__HTML2VIDEO_STEP_TO__(currentTimeMs);
+          }
+
+          // Ambil gambar frame sebagai Uint8Array JPEG (Tanpa Base64 toDataURL)
+          const frameBytes = await captureSingleFrameUint8(
+            iframeDoc,
+            selectedMode,
+            width,
+            height,
+            jpegQuality,
+            offscreenCanvas,
+            offscreenCtx
+          );
+
+          const fileName = `frame_${String(i).padStart(4, '0')}.jpg`;
+          ffmpeg.FS('writeFile', fileName, frameBytes);
+          writtenFiles.push(fileName);
+
+          // Update UI setiap frame & Yield Main Thread setiap 5 frame (Anti-Crash Safari iOS)
+          const capturePct = Math.round(((i + 1) / totalFrames) * 65);
+          els.renderStageTitle.textContent = `Merekam Frame Deterministik (${selectedMode === 'canvas' ? 'Mode Canvas' : 'Mode Universal'})`;
+          els.renderDetailText.textContent = `Frame ${i + 1} dari ${totalFrames} (${(currentTimeMs / 1000).toFixed(2)} dtk)`;
+          els.renderProgressBar.style.width = `${capturePct}%`;
+          els.renderPercentText.textContent = `${capturePct}%`;
+
+          if (i % 5 === 0) {
+            await new Promise(r => setTimeout(r, 0));
+          }
+        }
+
+        // Hapus iframe render segera setelah semua frame tersimpan di FS untuk membebaskan RAM
+        if (renderIframe && renderIframe.parentNode) {
+          renderIframe.parentNode.removeChild(renderIframe);
+          renderIframe = null;
+        }
+
+        if (state.cancelRequested) throw new Error('CANCELLED');
+
+        // 4. Proses Encoding MP4 via FFmpeg.wasm (65% -> 98% progres)
+        els.renderStageTitle.textContent = 'Mengonversi Frame ke Video MP4 (H.264)...';
+        els.renderDetailText.textContent = `Encoding ${width}×${height} @ ${fps} FPS (CRF ${crf}, yuv420p)...`;
+
+        ffmpeg.setProgress(({ ratio }) => {
+          if (typeof ratio === 'number' && ratio >= 0 && ratio <= 1) {
+            const totalPct = Math.min(98, Math.round(65 + ratio * 33));
+            els.renderProgressBar.style.width = `${totalPct}%`;
+            els.renderPercentText.textContent = `${totalPct}%`;
+          }
+        });
+
+        await ffmpeg.run(
+          '-framerate', String(fps),
+          '-i', 'frame_%04d.jpg',
+          '-c:v', 'libx264',
+          '-crf', String(crf),
+          '-pix_fmt', 'yuv420p',
+          '-movflags', '+faststart',
+          '-preset', 'ultrafast',
+          'output.mp4'
+        );
+
+        // 5. Baca Hasil MP4 & Bersihkan Virtual FS Secara Ketat (Sesuai Aturan Memori)
+        const mp4Data = ffmpeg.FS('readFile', 'output.mp4');
+
+        // Segera unlink seluruh frame_XXXX.jpg dan output.mp4
+        for (const f of writtenFiles) {
+          try { ffmpeg.FS('unlink', f); } catch (e) {}
+        }
+        try { ffmpeg.FS('unlink', 'output.mp4'); } catch (e) {}
+
+        // Revoke Object URL sebelumnya agar tidak terjadi kebocoran memori
+        if (state.currentVideoUrl) {
+          URL.revokeObjectURL(state.currentVideoUrl);
+          state.currentVideoUrl = null;
+        }
+
+        const videoBlob = new Blob([mp4Data.buffer], { type: 'video/mp4' });
+        const videoUrl = URL.createObjectURL(videoBlob);
+        state.currentVideoUrl = videoUrl;
+
+        // Tampilkan hasil
+        els.renderProgressBar.style.width = '100%';
+        els.renderPercentText.textContent = '100%';
+        els.renderProgressPanel.classList.add('hidden');
+
+        const sizeMb = (videoBlob.size / (1024 * 1024)).toFixed(2);
+        els.videoResultMeta.textContent = `${width}×${height} px • ${fps} FPS • ${duration} detik • ${sizeMb} MB`;
+        els.resultVideoPlayer.src = videoUrl;
+        els.downloadVideoBtn.href = videoUrl;
+        els.downloadVideoBtn.download = `animasi-${resId}-${fps}fps.mp4`;
+        els.videoResultPanel.classList.remove('hidden');
+
+        showBanner('success', 'Ekspor Video Selesai!', `Video MP4 (${width}×${height} @ ${fps} FPS) berhasil dirender dan siap diunduh.`);
+
+      } catch (err) {
+        // Bersihkan sisa file di Virtual FS jika gagal / dibatalkan
+        if (state.ffmpegInstance && writtenFiles.length > 0) {
+          for (const f of writtenFiles) {
+            try { state.ffmpegInstance.FS('unlink', f); } catch (e) {}
+          }
+          try { state.ffmpegInstance.FS('unlink', 'output.mp4'); } catch (e) {}
+        }
+
+        els.renderProgressPanel.classList.add('hidden');
+
+        if (err && err.message === 'CANCELLED') {
+          showBanner('info', 'Ekspor Dibatalkan', 'Proses rendering video telah dibatalkan dan memori telah dibersihkan.');
+        } else {
+          console.error(err);
+          showBanner(
+            'error',
+            'Terjadi Kendala Saat Ekspor',
+            (err && err.message) ? err.message : 'Gagal merender animasi menjadi video. Coba gunakan durasi lebih singkat atau resolusi 1080p @ 60 FPS.'
+          );
+        }
+      } finally {
+        if (renderIframe && renderIframe.parentNode) {
+          renderIframe.parentNode.removeChild(renderIframe);
+        }
+        state.isExporting = false;
+        els.startExportBtn.disabled = false;
+        els.startExportBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    els.startExportBtn.addEventListener('click', startExportProcess);
+
+    els.cancelExportBtn.addEventListener('click', () => {
+      if (state.isExporting) {
+        state.cancelRequested = true;
+        els.renderStageTitle.textContent = 'Membatalkan proses...';
+      }
+    });
+
+    // =========================================================================
+    // 12. INISIALISASI AWAL APLIKASI
+    // =========================================================================
+    function initApp() {
+      lucide.createIcons();
+      renderTemplateGallery();
+      setHtmlSource(ANIMATION_TEMPLATES[0].code, true);
+      updateExportEstimator();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
+```
+
+### Ringkasan Fitur Utama yang Sudah Dibangun
+
+1. **Input Universal (Kode, File `.html`, & Contoh Siap Uji):** Anda bisa menempelkan langsung kode HTML/CSS/JS, mengunggah file `.html` (*drag-and-drop*), atau mencoba 4 contoh animasi bawaan (CSS Keyframes, Canvas 2D, SVG Vector, dan Hybrid Canvas + DOM).
+2. **Mesin Tangkap Deterministik (*Virtual Clock* + *Hybrid Capture*):**
+   * Secara otomatis mengendalikan `requestAnimationFrame`, `performance.now()`, `setTimeout`, animasi CSS `@keyframes`, serta garis vektor SVG sehingga video hasil ekspor tetap mulus pada **60, 90, hingga 120 FPS** tanpa *drop frame*.
+   * Otomatis mendeteksi apakah HTML hanya berisi `<canvas>` / WebGL (menggunakan jalur cepat) atau campuran elemen DOM/CSS/SVG (menggunakan rasterizer universal).
+3. **Konversi MP4 Client-Side dengan FFmpeg.wasm:**
+   * Menggunakan profil kompresi **720p HD**, **1080p FHD**, dan **2K QHD** serta opsi rasio **16:9**, **9:16 (TikTok/Reels)**, dan **1:1** dengan encoding H.264 (`yuv420p` & `+faststart`) agar langsung dapat diputar di iPhone/Safari, Android, maupun desktop.
+   * Dilengkapi pengelolaan memori ketat (`toBlob`, pembersihan Virtual FS otomatis, dan peringatan beban RAM untuk perangkat mobile).
