@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Word-Level Transcriber — Groq Whisper API</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200 pb-16">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Word-Level Transcriber</h1>
+          <p class="text-xs text-zinc-400">Groq Whisper Cloud • Ringan & Cepat • JSON & TXT</p>
+        </div>
+      </div>
+
+      <!-- Status Badge -->
+      <div id="globalStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5 shrink-0">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+        <span id="statusLabel">Menunggu API Key</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- STEP 1: Konfigurasi Groq API Key & Model -->
+    <section class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex items-start justify-between gap-2 mb-4">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Langkah 1</span>
+          <h2 class="text-base font-semibold text-white">Koneksi Groq Whisper API</h2>
+        </div>
+        <span id="apiKeyIndicator" class="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 border border-zinc-700/70 shrink-0">
+          Belum diisi
+        </span>
+      </div>
+
+      <!-- Input API Key -->
+      <div class="mb-4">
+        <label for="apiKeyInput" class="block text-xs font-medium text-zinc-400 mb-1.5">Groq API Key (Otomatis tersimpan di perangkat)</label>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input
+              id="apiKeyInput"
+              type="password"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Tempel kode gsk_... di sini"
+              class="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-3.5 pr-11 py-2.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500 transition"
+            />
+            <button
+              id="toggleKeyVisibilityBtn"
+              type="button"
+              title="Tampilkan / Sembunyikan API Key"
+              class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 transition"
+            >
+              <svg id="eyeIconShow" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <svg id="eyeIconHide" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Validasi & Hapus Key -->
+      <div class="flex flex-wrap items-center gap-2.5 mb-4">
+        <button id="verifyKeyBtn" type="button" class="flex-1 min-w-[180px] min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-zinc-950 font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="verifyKeyBtnText">Simpan & Cek API Key</span>
+        </button>
+
+        <button id="clearKeyBtn" type="button" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-red-950/60 hover:text-red-300 hover:border-red-800/60 border border-zinc-700/80 text-zinc-300 text-xs font-medium transition">
+          Hapus Key
+        </button>
+      </div>
+
+      <!-- Konfirmasi Inline Hapus Key -->
+      <div id="clearKeyConfirm" class="hidden mb-4 p-3 rounded-xl bg-red-950/30 border border-red-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <p class="text-xs text-red-200">Hapus Groq API Key yang tersimpan di browser ini?</p>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="confirmClearYes" type="button" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Ya, Hapus</button>
+          <button id="confirmClearNo" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs">Batal</button>
+        </div>
+      </div>
+
+      <!-- Pilihan Model & Bahasa -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-zinc-800/80">
+        <div>
+          <label for="modelSelect" class="block text-xs font-medium text-zinc-400 mb-1.5">Model Whisper Groq</label>
+          <select id="modelSelect" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500 transition">
+            <option value="whisper-large-v3-turbo" selected>Whisper Large V3 Turbo — Super Cepat & Akurat</option>
+            <option value="whisper-large-v3">Whisper Large V3 — Akurasi Maksimal</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="langSelect" class="block text-xs font-medium text-zinc-400 mb-1.5">Bahasa Audio</label>
+          <select id="langSelect" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500 transition">
+            <option value="id" selected>Bahasa Indonesia (id)</option>
+            <option value="">Deteksi Otomatis (Auto)</option>
+            <option value="en">English (en)</option>
+            <option value="ms">Bahasa Melayu (ms)</option>
+            <option value="ja">日本語 / Jepang (ja)</option>
+            <option value="ar">العربية / Arab (ar)</option>
+            <option value="ko">한국어 / Korea (ko)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Pilih File Audio -->
+    <section class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="mb-3">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Langkah 2</span>
+        <h2 class="text-base font-semibold text-white">Pilih File Rekaman Suara</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">Mendukung Voice Memos iPhone (.m4a), .mp3, .wav, .ogg, .flac, .webm, atau .mp4 (maks. 25 MB).</p>
+      </div>
+
+      <!-- Dropzone / File Picker -->
+      <label for="audioFileInput" class="block cursor-pointer rounded-2xl border-2 border-dashed border-zinc-700/90 hover:border-emerald-500/70 bg-zinc-950/60 p-5 text-center transition active:scale-[0.99]">
+        <input id="audioFileInput" type="file" accept=".m4a,.mp3,.wav,.ogg,.flac,.webm,.mp4,audio/*,video/mp4" class="hidden" />
+        <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 mx-auto mb-2.5 flex items-center justify-center text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <p id="selectedFileName" class="text-sm font-medium text-zinc-200">Ketuk untuk memilih file audio dari iPhone</p>
+        <p id="selectedFileMeta" class="text-xs text-zinc-500 mt-1">Diproses kilat di server Groq tanpa membebani RAM iPhone</p>
+      </label>
+
+      <!-- Audio Player Preview -->
+      <div id="audioPlayerBox" class="hidden mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2.5">
+        <audio id="audioPlayer" controls class="w-full h-10 rounded-lg"></audio>
+        <p class="text-[11px] text-zinc-400 text-center">Tips: Setelah transkrip muncul, ketuk kata mana saja untuk memutar audio tepat di detik kata tersebut.</p>
+      </div>
+
+      <!-- Tombol Mulai Ekstraksi -->
+      <button id="transcribeBtn" type="button" disabled class="mt-4 w-full min-h-[48px] px-4 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed active:scale-[0.99] text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/10">
+        <svg id="transcribeSpinner" class="hidden animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span id="transcribeBtnText">Ekstrak Teks & Waktu Per Kata</span>
+      </button>
+    </section>
+
+    <!-- STEP 3: Hasil Transkripsi & Export JSON / TXT -->
+    <section id="resultSection" class="hidden bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Hasil Presisi Per Kata</span>
+          <h2 class="text-base font-semibold text-white">Transkrip & Timestamp</h2>
+          <p id="resultSummaryStats" class="text-xs text-zinc-400 mt-0.5">0 kata terdeteksi • 0.00 detik</p>
+        </div>
+
+        <!-- Tombol Download Utama (.JSON dan .TXT) -->
+        <div class="flex items-center gap-2">
+          <button id="downloadJsonBtn" type="button" class="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Unduh .JSON</span>
+          </button>
+
+          <button id="downloadTxtBtn" type="button" class="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Unduh .TXT</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Format Opsi TXT -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2">
+        <span class="text-xs text-zinc-400">Format output .TXT:</span>
+        <select id="txtFormatSelect" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none">
+          <option value="detailed" selected>[00:01.24 - 00:01.58] Kata (Detail Per Kata)</option>
+          <option value="start_only">[00:01.24] Kata (Waktu Mulai)</option>
+          <option value="srt">Format Subtitle .SRT (Per Kalimat)</option>
+          <option value="plain">Teks Paragraf Utuh Tanpa Waktu</option>
+        </select>
+      </div>
+
+      <!-- Tab Navigasi View -->
+      <div class="flex p-1 bg-zinc-950 border border-zinc-800 rounded-xl">
+        <button type="button" data-tab="timeline" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition">
+          Interaktif Per Kata
+        </button>
+        <button type="button" data-tab="json" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Preview .JSON
+        </button>
+        <button type="button" data-tab="txt" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Preview .TXT
+        </button>
+      </div>
+
+      <!-- TAB 1: Interactive Word Pills -->
+      <div id="tab-timeline" class="tab-panel space-y-3">
+        <div id="wordChipsContainer" class="max-h-[420px] overflow-y-auto p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 flex flex-wrap gap-2 leading-relaxed">
+          <!-- Token kata akan dirender di sini -->
+        </div>
+      </div>
+
+      <!-- TAB 2: JSON Preview -->
+      <div id="tab-json" class="tab-panel hidden space-y-2">
+        <div class="flex justify-end">
+          <button id="copyJsonBtn" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700">
+            Salin JSON
+          </button>
+        </div>
+        <pre id="jsonPreviewBox" class="max-h-[380px] overflow-auto p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-emerald-300 leading-relaxed"></pre>
+      </div>
+
+      <!-- TAB 3: TXT Preview -->
+      <div id="tab-txt" class="tab-panel hidden space-y-2">
+        <div class="flex justify-end">
+          <button id="copyTxtBtn" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700">
+            Salin TXT
+          </button>
+        </div>
+        <pre id="txtPreviewBox" class="max-h-[380px] overflow-auto p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-200 whitespace-pre-wrap leading-relaxed"></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Aplikasi Logic Groq Whisper API -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'groq_whisper_api_key_v1';
+      const GROQ_TRANSCRIPTION_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
+      const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
+
+      // =========================================================
+      // 1. REFERENSI ELEMEN DOM
+      // =========================================================
+      const toastContainer = document.getElementById('toastContainer');
+      const globalStatusBadge = document.getElementById('globalStatusBadge');
+      const statusDot = document.getElementById('statusDot');
+      const statusLabel = document.getElementById('statusLabel');
+
+      const apiKeyIndicator = document.getElementById('apiKeyIndicator');
+      const apiKeyInput = document.getElementById('apiKeyInput');
+      const toggleKeyVisibilityBtn = document.getElementById('toggleKeyVisibilityBtn');
+      const eyeIconShow = document.getElementById('eyeIconShow');
+      const eyeIconHide = document.getElementById('eyeIconHide');
+
+      const verifyKeyBtn = document.getElementById('verifyKeyBtn');
+      const verifyKeyBtnText = document.getElementById('verifyKeyBtnText');
+      const clearKeyBtn = document.getElementById('clearKeyBtn');
+      const clearKeyConfirm = document.getElementById('clearKeyConfirm');
+      const confirmClearYes = document.getElementById('confirmClearYes');
+      const confirmClearNo = document.getElementById('confirmClearNo');
+
+      const modelSelect = document.getElementById('modelSelect');
+      const langSelect = document.getElementById('langSelect');
+
+      const audioFileInput = document.getElementById('audioFileInput');
+      const selectedFileName = document.getElementById('selectedFileName');
+      const selectedFileMeta = document.getElementById('selectedFileMeta');
+      const audioPlayerBox = document.getElementById('audioPlayerBox');
+      const audioPlayer = document.getElementById('audioPlayer');
+
+      const transcribeBtn = document.getElementById('transcribeBtn');
+      const transcribeSpinner = document.getElementById('transcribeSpinner');
+      const transcribeBtnText = document.getElementById('transcribeBtnText');
+
+      const resultSection = document.getElementById('resultSection');
+      const resultSummaryStats = document.getElementById('resultSummaryStats');
+      const downloadJsonBtn = document.getElementById('downloadJsonBtn');
+      const downloadTxtBtn = document.getElementById('downloadTxtBtn');
+      const txtFormatSelect = document.getElementById('txtFormatSelect');
+      const wordChipsContainer = document.getElementById('wordChipsContainer');
+      const jsonPreviewBox = document.getElementById('jsonPreviewBox');
+      const txtPreviewBox = document.getElementById('txtPreviewBox');
+      const copyJsonBtn = document.getElementById('copyJsonBtn');
+      const copyTxtBtn = document.getElementById('copyTxtBtn');
+
+      // =========================================================
+      // 2. STATE APLIKASI
+      // =========================================================
+      let selectedAudioFile = null;
+      let currentResultData = null;
+      let audioObjectUrl = null;
+
+      // =========================================================
+      // 3. HELPER STORAGE, TOAST & STATUS UI
+      // =========================================================
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function safeSetStorage(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {}
+      }
+
+      function safeRemoveStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {}
+      }
+
+      function showToast(message, type) {
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          error: 'bg-red-950/95 border-red-500/50 text-red-200',
+          info: 'bg-zinc-900/95 border-zinc-700 text-zinc-200',
+        };
+        toast.className = 'pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 -translate-y-2 ' + (styles[type] || styles.info);
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+
+        requestAnimationFrame(function () {
+          toast.classList.remove('opacity-0', '-translate-y-2');
+        });
+
+        setTimeout(function () {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(function () {
+            toast.remove();
+          }, 300);
+        }, 4200);
+      }
+
+      function updateStatus(state, text) {
+        statusLabel.textContent = text;
+        statusDot.className = 'w-2 h-2 rounded-full ';
+        if (state === 'ready') {
+          statusDot.classList.add('bg-emerald-400');
+          globalStatusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5 shrink-0';
+        } else if (state === 'loading') {
+          statusDot.classList.add('bg-amber-400', 'animate-pulse');
+          globalStatusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-amber-950/60 border border-amber-500/30 text-amber-300 flex items-center gap-1.5 shrink-0';
+        } else if (state === 'error') {
+          statusDot.classList.add('bg-red-400');
+          globalStatusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-red-950/60 border border-red-500/30 text-red-300 flex items-center gap-1.5 shrink-0';
+        } else {
+          statusDot.classList.add('bg-zinc-500');
+          globalStatusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5 shrink-0';
+        }
+      }
+
+      function syncApiKeyState(isVerified) {
+        const key = apiKeyInput.value.trim();
+        if (!key) {
+          apiKeyIndicator.textContent = 'Belum diisi';
+          apiKeyIndicator.className = 'text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 border border-zinc-700/70 shrink-0';
+          updateStatus('idle', 'Menunggu API Key');
+        } else if (isVerified) {
+          apiKeyIndicator.textContent = 'Terhubung ✓';
+          apiKeyIndicator.className = 'text-[11px] px-2.5 py-1 rounded-lg bg-emerald-950/70 text-emerald-300 border border-emerald-600/40 font-medium shrink-0';
+          updateStatus('ready', 'API Siap');
+        } else {
+          apiKeyIndicator.textContent = 'Tersimpan';
+          apiKeyIndicator.className = 'text-[11px] px-2.5 py-1 rounded-lg bg-emerald-950/40 text-emerald-300 border border-emerald-700/40 shrink-0';
+          updateStatus('ready', 'API Siap');
+        }
+      }
+
+      // =========================================================
+      // 4. VALIDASI API KEY & FORMAT TIMESTAMP
+      // =========================================================
+      async function verifyGroqApiKey() {
+        const key = apiKeyInput.value.trim();
+        if (!key) {
+          showToast('Masukkan Groq API Key (gsk_...) terlebih dahulu.', 'error');
+          apiKeyInput.focus();
+          return;
+        }
+
+        safeSetStorage(STORAGE_KEY, key);
+        verifyKeyBtn.disabled = true;
+        verifyKeyBtnText.textContent = 'Mengecek Koneksi...';
+        updateStatus('loading', 'Mengecek API...');
+
+        try {
+          const response = await fetch(GROQ_MODELS_URL, {
+            method: 'GET',
+            headers: {
+              Authorization: 'Bearer ' + key,
+            },
+          });
+
+          if (!response.ok) {
+            let errDetail = 'HTTP ' + response.status;
+            try {
+              const errJson = await response.json();
+              if (errJson && errJson.error && errJson.error.message) {
+                errDetail = errJson.error.message;
+              }
+            } catch (e) {}
+            throw new Error(errDetail);
+          }
+
+          syncApiKeyState(true);
+          showToast('Groq API Key valid & siap digunakan!', 'success');
+        } catch (err) {
+          console.error('Validasi API Key gagal:', err);
+          apiKeyIndicator.textContent = 'Key Tidak Valid';
+          apiKeyIndicator.className = 'text-[11px] px-2.5 py-1 rounded-lg bg-red-950/70 text-red-300 border border-red-700/50 shrink-0';
+          updateStatus('error', 'API Error');
+          showToast('Gagal verifikasi API Key: ' + err.message, 'error');
+        } finally {
+          verifyKeyBtn.disabled = false;
+          verifyKeyBtnText.textContent = 'Simpan & Cek API Key';
+        }
+      }
+
+      function formatTimestamp(seconds) {
+        if (typeof seconds !== 'number' || isNaN(seconds)) return '00:00.00';
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        const hundredths = Math.floor((seconds % 1) * 100);
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + String(hundredths).padStart(2, '0');
+      }
+
+      function formatSrtTimestamp(seconds) {
+        if (typeof seconds !== 'number' || isNaN(seconds)) return '00:00:00,000';
+        const hrs = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = Math.floor(seconds % 60);
+        const ms = Math.round((seconds % 1) * 1000);
+        return (
+          String(hrs).padStart(2, '0') +
+          ':' +
+          String(mins).padStart(2, '0') +
+          ':' +
+          String(secs).padStart(2, '0') +
+          ',' +
+          String(ms).padStart(3, '0')
+        );
+      }
+
+      // =========================================================
+      // 5. PROSES TRANSKRIPSI VIA GROQ WHISPER API
+      // =========================================================
+      async function handleTranscribe() {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          showToast('Masukkan Groq API Key pada Langkah 1 terlebih dahulu.', 'error');
+          apiKeyInput.focus();
+          return;
+        }
+
+        if (!selectedAudioFile) {
+          showToast('Pilih file audio pada Langkah 2 terlebih dahulu.', 'error');
+          return;
+        }
+
+        // Simpan API Key otomatis agar tidak perlu menempel ulang
+        safeSetStorage(STORAGE_KEY, apiKey);
+        syncApiKeyState(false);
+
+        transcribeBtn.disabled = true;
+        transcribeSpinner.classList.remove('hidden');
+        transcribeBtnText.textContent = 'Mengunggah & Memproses di Groq...';
+        updateStatus('loading', 'Memproses Audio...');
+
+        const startTime = performance.now();
+
+        try {
+          const formData = new FormData();
+          formData.append('file', selectedAudioFile);
+          formData.append('model', modelSelect.value);
+          formData.append('response_format', 'verbose_json');
+          formData.append('timestamp_granularities[]', 'word');
+          formData.append('timestamp_granularities[]', 'segment');
+          formData.append('temperature', '0');
+
+          const selectedLang = langSelect.value;
+          if (selectedLang) {
+            formData.append('language', selectedLang);
+          }
+
+          const response = await fetch(GROQ_TRANSCRIPTION_URL, {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + apiKey,
+            },
+            body: formData,
+          });
+
+          const rawText = await response.text();
+          let data = null;
+          try {
+            data = JSON.parse(rawText);
+          } catch (e) {
+            throw new Error('Respons server tidak valid (HTTP ' + response.status + ')');
+          }
+
+          if (!response.ok) {
+            const msg =
+              (data && data.error && data.error.message) ||
+              'Permintaan ditolak server (HTTP ' + response.status + ')';
+            throw new Error(msg);
+          }
+
+          const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(2);
+
+          // Susun daftar kata dengan timestamp presisi dari Groq
+          const rawWords = Array.isArray(data.words) ? data.words : [];
+          const words = rawWords
+            .map(function (item, idx) {
+              const start = typeof item.start === 'number' ? Number(item.start.toFixed(3)) : 0;
+              const end = typeof item.end === 'number' ? Number(item.end.toFixed(3)) : start;
+              const cleanWord = String(item.word || '').trim();
+
+              return {
+                index: idx + 1,
+                word: cleanWord,
+                start_seconds: start,
+                end_seconds: end,
+                duration_seconds: Number(Math.max(0, end - start).toFixed(3)),
+                start_formatted: formatTimestamp(start),
+                end_formatted: formatTimestamp(end),
+              };
+            })
+            .filter(function (w) {
+              return w.word.length > 0;
+            });
+
+          const rawSegments = Array.isArray(data.segments) ? data.segments : [];
+          const segments = rawSegments.map(function (seg, idx) {
+            return {
+              index: idx + 1,
+              text: String(seg.text || '').trim(),
+              start_seconds: typeof seg.start === 'number' ? Number(seg.start.toFixed(3)) : 0,
+              end_seconds: typeof seg.end === 'number' ? Number(seg.end.toFixed(3)) : 0,
+            };
+          });
+
+          const audioDur =
+            typeof data.duration === 'number'
+              ? Number(data.duration.toFixed(3))
+              : words.length > 0
+              ? words[words.length - 1].end_seconds
+              : 0;
+
+          currentResultData = {
+            metadata: {
+              source_file: selectedAudioFile.name,
+              audio_duration_seconds: audioDur,
+              audio_duration_formatted: formatTimestamp(audioDur),
+              engine: 'Groq Cloud Whisper API',
+              model: modelSelect.value,
+              detected_language: data.language || selectedLang || 'auto',
+              processing_time_seconds: Number(elapsedSec),
+              total_words: words.length,
+              generated_at: new Date().toISOString(),
+            },
+            full_text: String(data.text || '').trim(),
+            words: words,
+            segments: segments,
+          };
+
+          renderTranscriptionResult();
+          syncApiKeyState(true);
+          updateStatus('ready', 'Selesai');
+          showToast('Selesai! ' + words.length + ' kata diekstrak dalam ' + elapsedSec + ' detik.', 'success');
+        } catch (err) {
+          console.error('Error transkripsi Groq:', err);
+          updateStatus('error', 'Error Proses');
+          showToast('Gagal memproses audio: ' + err.message, 'error');
+        } finally {
+          transcribeBtn.disabled = false;
+          transcribeSpinner.classList.add('hidden');
+          transcribeBtnText.textContent = 'Ekstrak Teks & Waktu Per Kata';
+        }
+      }
+
+      // =========================================================
+      // 6. FORMAT OUTPUT, RENDER UI & EKSPOR FILE
+      // =========================================================
+      function buildTxtOutput() {
+        if (!currentResultData) return '';
+        const mode = txtFormatSelect.value;
+        const words = currentResultData.words;
+        const segments = currentResultData.segments || [];
+        const fullText = currentResultData.full_text;
+
+        if (mode === 'plain') {
+          return fullText;
+        }
+
+        if (mode === 'start_only') {
+          return words
+            .map(function (w) {
+              return '[' + w.start_formatted + '] ' + w.word;
+            })
+            .join('\n');
+        }
+
+        if (mode === 'srt') {
+          if (segments.length > 0) {
+            return segments
+              .map(function (seg, i) {
+                return (
+                  (i + 1) +
+                  '\n' +
+                  formatSrtTimestamp(seg.start_seconds) +
+                  ' --> ' +
+                  formatSrtTimestamp(seg.end_seconds) +
+                  '\n' +
+                  seg.text
+                );
+              })
+              .join('\n\n');
+          }
+          return words
+            .map(function (w, i) {
+              return (
+                (i + 1) +
+                '\n' +
+                formatSrtTimestamp(w.start_seconds) +
+                ' --> ' +
+                formatSrtTimestamp(w.end_seconds) +
+                '\n' +
+                w.word
+              );
+            })
+            .join('\n\n');
+        }
+
+        return words
+          .map(function (w) {
+            return '[' + w.start_formatted + ' - ' + w.end_formatted + '] ' + w.word;
+          })
+          .join('\n');
+      }
+
+      function renderTranscriptionResult() {
+        if (!currentResultData) return;
+
+        const metadata = currentResultData.metadata;
+        const words = currentResultData.words;
+        resultSummaryStats.textContent =
+          metadata.total_words +
+          ' kata terdeteksi • Durasi ' +
+          metadata.audio_duration_formatted +
+          ' • Proses ' +
+          metadata.processing_time_seconds +
+          ' dtk';
+
+        wordChipsContainer.innerHTML = '';
+        if (words.length === 0) {
+          wordChipsContainer.innerHTML = '<p class="text-xs text-zinc-500">Tidak ada ucapan yang terdeteksi pada file audio ini.</p>';
+        } else {
+          words.forEach(function (w) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.start = w.start_seconds;
+            btn.dataset.end = w.end_seconds;
+            btn.className = 'word-chip group inline-flex flex-col items-start px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-emerald-950/70 border border-zinc-800 hover:border-emerald-500/50 transition text-left active:scale-95';
+
+            const wordSpan = document.createElement('span');
+            wordSpan.className = 'text-sm font-medium text-zinc-100 group-hover:text-emerald-300';
+            wordSpan.textContent = w.word;
+
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'text-[10px] font-mono text-zinc-500 group-hover:text-emerald-400/80';
+            timeSpan.textContent = w.start_formatted + ' → ' + w.end_formatted;
+
+            btn.appendChild(wordSpan);
+            btn.appendChild(timeSpan);
+
+            btn.addEventListener('click', function () {
+              if (audioPlayer && audioPlayer.src) {
+                audioPlayer.currentTime = w.start_seconds;
+                audioPlayer.play().catch(function () {});
+              }
+            });
+
+            wordChipsContainer.appendChild(btn);
+          });
+        }
+
+        jsonPreviewBox.textContent = JSON.stringify(currentResultData, null, 2);
+        txtPreviewBox.textContent = buildTxtOutput();
+
+        resultSection.classList.remove('hidden');
+        resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      }
+
+      function copyTextToClipboard(text, label) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(label + ' berhasil disalin ke clipboard!', 'success');
+        } catch (err) {
+          showToast('Gagal menyalin ' + label + '.', 'error');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      // =========================================================
+      // 7. EVENT LISTENERS & INISIALISASI
+      // =========================================================
+      toggleKeyVisibilityBtn.addEventListener('click', function () {
+        const isPassword = apiKeyInput.type === 'password';
+        apiKeyInput.type = isPassword ? 'text' : 'password';
+        eyeIconShow.classList.toggle('hidden', isPassword);
+        eyeIconHide.classList.toggle('hidden', !isPassword);
+      });
+
+      apiKeyInput.addEventListener('input', function () {
+        const val = apiKeyInput.value.trim();
+        if (val) {
+          safeSetStorage(STORAGE_KEY, val);
+        }
+        syncApiKeyState(false);
+      });
+
+      verifyKeyBtn.addEventListener('click', verifyGroqApiKey);
+
+      clearKeyBtn.addEventListener('click', function () {
+        clearKeyConfirm.classList.remove('hidden');
+      });
+
+      confirmClearNo.addEventListener('click', function () {
+        clearKeyConfirm.classList.add('hidden');
+      });
+
+      confirmClearYes.addEventListener('click', function () {
+        clearKeyConfirm.classList.add('hidden');
+        safeRemoveStorage(STORAGE_KEY);
+        apiKeyInput.value = '';
+        syncApiKeyState(false);
+        showToast('API Key berhasil dihapus dari browser.', 'info');
+      });
+
+      audioFileInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        selectedAudioFile = file;
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        selectedFileName.textContent = file.name;
+
+        if (file.size > 25 * 1024 * 1024) {
+          selectedFileMeta.textContent = 'Ukuran: ' + sizeMB + ' MB (Melebihi batas 25 MB paket gratis Groq)';
+          selectedFileMeta.className = 'text-xs text-amber-400 mt-1';
+        } else {
+          selectedFileMeta.textContent = 'Ukuran: ' + sizeMB + ' MB • Tipe: ' + (file.type || 'Audio');
+          selectedFileMeta.className = 'text-xs text-zinc-500 mt-1';
+        }
+
+        if (audioObjectUrl) {
+          URL.revokeObjectURL(audioObjectUrl);
+        }
+        audioObjectUrl = URL.createObjectURL(file);
+        audioPlayer.src = audioObjectUrl;
+        audioPlayerBox.classList.remove('hidden');
+
+        transcribeBtn.disabled = false;
+      });
+
+      audioPlayer.addEventListener('timeupdate', function () {
+        const currentTime = audioPlayer.currentTime;
+        const chips = wordChipsContainer.querySelectorAll('.word-chip');
+        chips.forEach(function (chip) {
+          const start = parseFloat(chip.dataset.start);
+          const end = parseFloat(chip.dataset.end);
+          if (currentTime >= start && currentTime <= end + 0.08) {
+            chip.classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/80');
+          } else {
+            chip.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-950/80');
+          }
+        });
+      });
+
+      transcribeBtn.addEventListener('click', handleTranscribe);
+
+      txtFormatSelect.addEventListener('change', function () {
+        txtPreviewBox.textContent = buildTxtOutput();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(function (b) {
+            b.className = 'tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+          });
+          btn.className = 'tab-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+
+          document.querySelectorAll('.tab-panel').forEach(function (panel) {
+            panel.classList.add('hidden');
+          });
+          document.getElementById('tab-' + target).classList.remove('hidden');
+        });
+      });
+
+      downloadJsonBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        const baseName = (selectedAudioFile && selectedAudioFile.name ? selectedAudioFile.name : 'audio').replace(/\.[^/.]+$/, '');
+        triggerDownload(
+          JSON.stringify(currentResultData, null, 2),
+          baseName + '-word-timestamps.json',
+          'application/json'
+        );
+      });
+
+      downloadTxtBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        const baseName = (selectedAudioFile && selectedAudioFile.name ? selectedAudioFile.name : 'audio').replace(/\.[^/.]+$/, '');
+        const isSrt = txtFormatSelect.value === 'srt';
+        triggerDownload(
+          buildTxtOutput(),
+          baseName + (isSrt ? '.srt' : '-word-timestamps.txt'),
+          'text/plain;charset=utf-8'
+        );
+      });
+
+      copyJsonBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        copyTextToClipboard(JSON.stringify(currentResultData, null, 2), 'JSON');
+      });
+
+      copyTxtBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        copyTextToClipboard(buildTxtOutput(), 'TXT');
+      });
+
+      // Muat API Key yang tersimpan sebelumnya saat halaman dibuka
+      const savedKey = safeGetStorage(STORAGE_KEY);
+      if (savedKey) {
+        apiKeyInput.value = savedKey;
+        syncApiKeyState(false);
+      } else {
+        syncApiKeyState(false);
+      }
+    })();
+  </script>
+</body>
+</html>
+
