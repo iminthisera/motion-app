@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Beat & Jedag-Jedug Detector — CapCut & Alight Motion</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen selection:bg-rose-500/30 selection:text-rose-200 pb-16">
+
+  <!-- Toast Notification Container (Pengganti alert) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-zinc-950/85 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div id="headerPulseIcon" class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-rose-400 shrink-0 transition-transform duration-75">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Beat & Jedag-Jedug Detector</h1>
+          <p class="text-xs text-zinc-400">Bass Drop • BPM • Keyframe CapCut & Alight Motion</p>
+        </div>
+      </div>
+
+      <!-- Status Badge -->
+      <div id="globalStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5 shrink-0">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="statusLabel">Siap Lokal</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- STEP 1: Pilih Lagu atau Video Referensi -->
+    <section class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Langkah 1</span>
+          <h2 class="text-base font-semibold text-white">Pilih Lagu atau Video TikTok / Reels</h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Mendukung .mp3, .m4a, .wav, .aac, atau ekstrak otomatis dari video .mp4.</p>
+        </div>
+        <span class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-700/40 shrink-0 font-medium">
+          100% Offline
+        </span>
+      </div>
+
+      <!-- Dropzone File Picker -->
+      <label for="mediaFileInput" class="block cursor-pointer rounded-2xl border-2 border-dashed border-zinc-700/90 hover:border-rose-500/70 bg-zinc-950/60 p-5 text-center transition active:scale-[0.99]">
+        <input id="mediaFileInput" type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4,.mov,audio/*,video/*" class="hidden" />
+        <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 mx-auto mb-2.5 flex items-center justify-center text-rose-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <p id="selectedFileName" class="text-sm font-medium text-zinc-200">Ketuk untuk memilih lagu atau video referensi</p>
+        <p id="selectedFileMeta" class="text-xs text-zinc-500 mt-1">Analisis frekuensi bass & snare ultra-ringan di perangkatmu</p>
+      </label>
+
+      <!-- Tombol Analisis Beat -->
+      <button id="analyzeBtn" type="button" disabled class="mt-4 w-full min-h-[48px] px-4 py-3 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed active:scale-[0.99] text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-rose-500/15">
+        <svg id="analyzeSpinner" class="hidden animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span id="analyzeBtnText">Deteksi Titik Beat & Jedag-Jedug</span>
+      </button>
+    </section>
+
+    <!-- STEP 2: Pengaturan Sensitivitas & Filter Real-Time -->
+    <section class="bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Langkah 2</span>
+          <h2 class="text-base font-semibold text-white">Kalibrasi Deteksi Jedag-Jedug</h2>
+        </div>
+        <span class="text-[11px] text-zinc-400">Ubah kapan saja secara instan</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Fokus Frekuensi -->
+        <div>
+          <label for="focusModeSelect" class="block text-xs font-medium text-zinc-400 mb-1.5">Fokus Ketukan</label>
+          <select id="focusModeSelect" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-rose-500 transition">
+            <option value="balanced" selected>Bass + Snare (Lengkap untuk Edit)</option>
+            <option value="bass_only">Khusus Sub-Bass / Kick (Jedag-Jedug)</option>
+            <option value="heavy_only">Hanya Bass Drop Terkeras (Impact)</option>
+          </select>
+        </div>
+
+        <!-- Jarak Minimum Antar Beat -->
+        <div>
+          <label for="cooldownSelect" class="block text-xs font-medium text-zinc-400 mb-1.5">Jarak Minimum Antar Beat</label>
+          <select id="cooldownSelect" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-rose-500 transition">
+            <option value="140">140 ms — Jedag-Jedug Cepat / JJ Tipis</option>
+            <option value="230" selected>230 ms — Standar Lagu Remix / TikTok</option>
+            <option value="350">350 ms — Ketukan Utama / Slowmo</option>
+            <option value="500">500 ms — Transisi Jarang / Cinematic</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Slider Sensitivitas -->
+      <div class="bg-zinc-950/90 border border-zinc-800/90 rounded-xl p-3.5">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <label for="sensitivitySlider" class="font-medium text-zinc-300">Sensitivitas Deteksi</label>
+          <span id="sensitivityValueLabel" class="font-mono font-semibold text-rose-400">65% (Seimbang)</span>
+        </div>
+        <input
+          id="sensitivitySlider"
+          type="range"
+          min="20"
+          max="95"
+          value="65"
+          class="w-full h-2 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-rose-500"
+        />
+        <div class="flex justify-between text-[10px] text-zinc-500 mt-1.5">
+          <span>Hanya dentuman besar</span>
+          <span>Semua ketukan kecil</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Visualisasi Waveform, Preview Jedag-Jedug & Hasil -->
+    <section id="resultSection" class="hidden bg-zinc-900/70 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+
+      <!-- Ringkasan Statistik Lagu -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-zinc-950 border border-zinc-800/90 rounded-xl p-3 text-center">
+          <p class="text-[11px] text-zinc-400">Estimasi BPM</p>
+          <p id="statBpm" class="text-lg sm:text-xl font-extrabold font-mono text-emerald-400 mt-0.5">--</p>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800/90 rounded-xl p-3 text-center">
+          <p class="text-[11px] text-zinc-400">Total Beat</p>
+          <p id="statTotalBeats" class="text-lg sm:text-xl font-extrabold font-mono text-white mt-0.5">0</p>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800/90 rounded-xl p-3 text-center">
+          <p class="text-[11px] text-zinc-400">Heavy Drop 🔥</p>
+          <p id="statHeavyDrops" class="text-lg sm:text-xl font-extrabold font-mono text-rose-400 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- Visualisasi Waveform + Live Jedag-Jedug Simulator -->
+      <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-zinc-300">Peta Waveform & Titik Beat</span>
+          <div id="liveBeatFlashBox" class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono font-semibold text-zinc-400 transition-all duration-75">
+            SIMULATOR BEAT
+          </div>
+        </div>
+
+        <!-- Responsive Canvas Container -->
+        <div id="waveformContainer" class="relative w-full h-32 rounded-xl bg-zinc-900/70 border border-zinc-800/80 overflow-hidden cursor-pointer touch-none">
+          <canvas id="waveformCanvas" class="block w-full h-full"></canvas>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span> Heavy Bass Drop</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span> Beat Biasa</span>
+          </div>
+          <span>Ketuk grafik untuk melompat</span>
+        </div>
+
+        <!-- Audio Player -->
+        <audio id="audioPlayer" controls class="w-full h-10 rounded-lg"></audio>
+      </div>
+
+      <!-- Tombol Unduh .JSON & .TXT -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Ekspor Keyframe Editor</h3>
+          <p class="text-xs text-zinc-400">Siap dipakai untuk patokan beat di CapCut / Alight Motion</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="downloadJsonBtn" type="button" class="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Unduh .JSON</span>
+          </button>
+
+          <button id="downloadTxtBtn" type="button" class="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Unduh .TXT</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Opsi Format TXT -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2">
+        <span class="text-xs text-zinc-400">Format output .TXT:</span>
+        <select id="txtFormatSelect" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none">
+          <option value="editor_guide" selected>[00:12.45] 🔥 HEAVY DROP (12.45s) — Zoom + Shake</option>
+          <option value="seconds_list">Daftar Detik Desimal (12.450, 12.910, ...)</option>
+          <option value="timecode_only">Hanya Timecode MM:SS.ms</option>
+        </select>
+      </div>
+
+      <!-- Tab Navigasi Hasil -->
+      <div class="flex p-1 bg-zinc-950 border border-zinc-800 rounded-xl">
+        <button type="button" data-tab="beats" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition">
+          Daftar Beat Interaktif
+        </button>
+        <button type="button" data-tab="json" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Preview .JSON
+        </button>
+        <button type="button" data-tab="txt" class="tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Preview .TXT
+        </button>
+      </div>
+
+      <!-- TAB 1: Daftar Beat Interaktif -->
+      <div id="tab-beats" class="tab-panel space-y-2.5">
+        <div class="flex items-center justify-between text-xs text-zinc-400 px-1">
+          <span>Ketuk kartu beat untuk lompat & cek ketukan di audio</span>
+          <button id="filterHeavyOnlyBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700/80 text-[11px] font-medium transition">
+            Tampilkan Semua
+          </button>
+        </div>
+        <div id="beatCardsContainer" class="max-h-[420px] overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90">
+          <!-- Kartu beat akan dirender di sini -->
+        </div>
+      </div>
+
+      <!-- TAB 2: JSON Preview -->
+      <div id="tab-json" class="tab-panel hidden space-y-2">
+        <div class="flex justify-end">
+          <button id="copyJsonBtn" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700">
+            Salin JSON
+          </button>
+        </div>
+        <pre id="jsonPreviewBox" class="max-h-[380px] overflow-auto p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-rose-300 leading-relaxed"></pre>
+      </div>
+
+      <!-- TAB 3: TXT Preview -->
+      <div id="tab-txt" class="tab-panel hidden space-y-2">
+        <div class="flex justify-end">
+          <button id="copyTxtBtn" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 border border-zinc-700">
+            Salin TXT
+          </button>
+        </div>
+        <pre id="txtPreviewBox" class="max-h-[380px] overflow-auto p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-200 whitespace-pre-wrap leading-relaxed"></pre>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Web Audio API Beat & Bass Drop Detector Engine -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. REFERENSI ELEMEN DOM
+      // =========================================================
+      const toastContainer = document.getElementById('toastContainer');
+      const headerPulseIcon = document.getElementById('headerPulseIcon');
+      const globalStatusBadge = document.getElementById('globalStatusBadge');
+      const statusDot = document.getElementById('statusDot');
+      const statusLabel = document.getElementById('statusLabel');
+
+      const mediaFileInput = document.getElementById('mediaFileInput');
+      const selectedFileName = document.getElementById('selectedFileName');
+      const selectedFileMeta = document.getElementById('selectedFileMeta');
+      const analyzeBtn = document.getElementById('analyzeBtn');
+      const analyzeSpinner = document.getElementById('analyzeSpinner');
+      const analyzeBtnText = document.getElementById('analyzeBtnText');
+
+      const focusModeSelect = document.getElementById('focusModeSelect');
+      const cooldownSelect = document.getElementById('cooldownSelect');
+      const sensitivitySlider = document.getElementById('sensitivitySlider');
+      const sensitivityValueLabel = document.getElementById('sensitivityValueLabel');
+
+      const resultSection = document.getElementById('resultSection');
+      const statBpm = document.getElementById('statBpm');
+      const statTotalBeats = document.getElementById('statTotalBeats');
+      const statHeavyDrops = document.getElementById('statHeavyDrops');
+
+      const liveBeatFlashBox = document.getElementById('liveBeatFlashBox');
+      const waveformContainer = document.getElementById('waveformContainer');
+      const waveformCanvas = document.getElementById('waveformCanvas');
+      const audioPlayer = document.getElementById('audioPlayer');
+
+      const downloadJsonBtn = document.getElementById('downloadJsonBtn');
+      const downloadTxtBtn = document.getElementById('downloadTxtBtn');
+      const txtFormatSelect = document.getElementById('txtFormatSelect');
+
+      const filterHeavyOnlyBtn = document.getElementById('filterHeavyOnlyBtn');
+      const beatCardsContainer = document.getElementById('beatCardsContainer');
+      const jsonPreviewBox = document.getElementById('jsonPreviewBox');
+      const txtPreviewBox = document.getElementById('txtPreviewBox');
+      const copyJsonBtn = document.getElementById('copyJsonBtn');
+      const copyTxtBtn = document.getElementById('copyTxtBtn');
+
+      // =========================================================
+      // 2. STATE APLIKASI & CACHE ENVELOPE RINGAN
+      // =========================================================
+      let selectedFile = null;
+      let audioObjectUrl = null;
+      let analysisCache = null; // Menyimpan envelope 10ms ringan agar re-kalibrasi instan
+      let currentResultData = null;
+      let showOnlyHeavyCards = false;
+      let animFrameId = null;
+      let lastTriggeredBeatIndex = -1;
+
+      // =========================================================
+      // 3. HELPER UI, TOAST & FORMAT WAKTU
+      // =========================================================
+      function showToast(message, type) {
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          error: 'bg-red-950/95 border-red-500/50 text-red-200',
+          info: 'bg-zinc-900/95 border-zinc-700 text-zinc-200',
+        };
+        toast.className =
+          'pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 -translate-y-2 ' +
+          (styles[type] || styles.info);
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+
+        requestAnimationFrame(function () {
+          toast.classList.remove('opacity-0', '-translate-y-2');
+        });
+
+        setTimeout(function () {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(function () {
+            toast.remove();
+          }, 300);
+        }, 4000);
+      }
+
+      function updateStatus(state, text) {
+        statusLabel.textContent = text;
+        statusDot.className = 'w-2 h-2 rounded-full ';
+        if (state === 'ready') {
+          statusDot.classList.add('bg-emerald-400');
+          globalStatusBadge.className =
+            'px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5 shrink-0';
+        } else if (state === 'loading') {
+          statusDot.classList.add('bg-amber-400', 'animate-pulse');
+          globalStatusBadge.className =
+            'px-2.5 py-1 rounded-full text-xs font-medium bg-amber-950/60 border border-amber-500/30 text-amber-300 flex items-center gap-1.5 shrink-0';
+        } else if (state === 'error') {
+          statusDot.classList.add('bg-red-400');
+          globalStatusBadge.className =
+            'px-2.5 py-1 rounded-full text-xs font-medium bg-red-950/60 border border-red-500/30 text-red-300 flex items-center gap-1.5 shrink-0';
+        } else {
+          statusDot.classList.add('bg-zinc-500');
+          globalStatusBadge.className =
+            'px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5 shrink-0';
+        }
+      }
+
+      function formatTimestamp(seconds) {
+        if (typeof seconds !== 'number' || isNaN(seconds)) return '00:00.00';
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        const hundredths = Math.floor((seconds % 1) * 100);
+        return (
+          String(mins).padStart(2, '0') +
+          ':' +
+          String(secs).padStart(2, '0') +
+          '.' +
+          String(hundredths).padStart(2, '0')
+        );
+      }
+
+      // =========================================================
+      // 4. EKSTRAKSI ENVELOPE FREKUENSI BASS & SNARE (HEMAT RAM)
+      // =========================================================
+      async function extractFrequencyEnvelopes(file) {
+        const arrayBuffer = await file.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const decodeCtx = new AudioCtx();
+
+        let decodedBuffer;
+        try {
+          decodedBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+        } finally {
+          if (decodeCtx.state !== 'closed') {
+            await decodeCtx.close().catch(function () {});
+          }
+        }
+
+        const duration = decodedBuffer.duration;
+        // Gunakan sample rate 16.000 Hz untuk memfilter sub-bass & snare dengan hemat memori di iPhone
+        const analysisRate = 16000;
+        const totalSamples = Math.max(1, Math.ceil(duration * analysisRate));
+
+        // 1. Render jalur Sub-Bass & Kick (Low-Pass 140 Hz)
+        const bassOffline = new OfflineAudioContext(1, totalSamples, analysisRate);
+        const bassSource = bassOffline.createBufferSource();
+        bassSource.buffer = decodedBuffer;
+
+        const lowPass = bassOffline.createBiquadFilter();
+        lowPass.type = 'lowpass';
+        lowPass.frequency.value = 140;
+        lowPass.Q.value = 1.2;
+
+        bassSource.connect(lowPass);
+        lowPass.connect(bassOffline.destination);
+        bassSource.start(0);
+        const bassRendered = await bassOffline.startRendering();
+        const bassSamples = bassRendered.getChannelData(0);
+
+        // 2. Render jalur Snare / Mid Punch (Band-Pass 180 Hz - 2400 Hz)
+        const midOffline = new OfflineAudioContext(1, totalSamples, analysisRate);
+        const midSource = midOffline.createBufferSource();
+        midSource.buffer = decodedBuffer;
+
+        const bandPass = midOffline.createBiquadFilter();
+        bandPass.type = 'bandpass';
+        bandPass.frequency.value = 850;
+        bandPass.Q.value = 0.75;
+
+        midSource.connect(bandPass);
+        bandPass.connect(midOffline.destination);
+        midSource.start(0);
+        const midRendered = await midOffline.startRendering();
+        const midSamples = midRendered.getChannelData(0);
+
+        // 3. Kompresi menjadi envelope RMS per 10 milidetik (100 frame/detik)
+        const hopSamples = Math.floor(analysisRate * 0.01); // 160 sampel = 10ms
+        const numFrames = Math.floor(totalSamples / hopSamples);
+        const bassEnv = new Float32Array(numFrames);
+        const midEnv = new Float32Array(numFrames);
+
+        for (let f = 0; f < numFrames; f++) {
+          const offset = f * hopSamples;
+          let sumBass = 0;
+          let sumMid = 0;
+          for (let i = 0; i < hopSamples; i++) {
+            const b = bassSamples[offset + i];
+            const m = midSamples[offset + i];
+            sumBass += b * b;
+            sumMid += m * m;
+          }
+          bassEnv[f] = Math.sqrt(sumBass / hopSamples);
+          midEnv[f] = Math.sqrt(sumMid / hopSamples);
+        }
+
+        // 4. Buat 320 titik puncak visual untuk grafik waveform
+        const waveBins = 320;
+        const waveformVisual = new Float32Array(waveBins);
+        const framesPerBin = Math.max(1, Math.floor(numFrames / waveBins));
+        let maxWave = 0.0001;
+        for (let b = 0; b < waveBins; b++) {
+          let peak = 0;
+          const startF = b * framesPerBin;
+          const endF = Math.min(numFrames, startF + framesPerBin);
+          for (let f = startF; f < endF; f++) {
+            const combined = bassEnv[f] * 1.2 + midEnv[f] * 0.8;
+            if (combined > peak) peak = combined;
+          }
+          waveformVisual[b] = peak;
+          if (peak > maxWave) maxWave = peak;
+        }
+        for (let b = 0; b < waveBins; b++) {
+          waveformVisual[b] /= maxWave;
+        }
+
+        return {
+          fileName: file.name,
+          duration: duration,
+          frameStepSeconds: 0.01,
+          numFrames: numFrames,
+          bassEnv: bassEnv,
+          midEnv: midEnv,
+          waveformVisual: waveformVisual,
+        };
+      }
+
+      // =========================================================
+      // 5. ALGORITMA DETEKSI PUNCAK BEAT, BASS DROP & BPM
+      // =========================================================
+      function detectBeatsFromEnvelopes() {
+        if (!analysisCache) return;
+
+        const focusMode = focusModeSelect.value;
+        const cooldownMs = parseInt(cooldownSelect.value, 10) || 230;
+        const sensitivityPct = parseInt(sensitivitySlider.value, 10) || 65;
+
+        const { numFrames, bassEnv, midEnv, frameStepSeconds, duration, fileName } = analysisCache;
+        const onsetCurve = new Float32Array(numFrames);
+
+        // Hitung kombinasi lonjakan (Spectral/Energy Flux) + energi instan
+        for (let i = 1; i < numFrames; i++) {
+          const bassFlux = Math.max(0, bassEnv[i] - bassEnv[i - 1]);
+          const midFlux = Math.max(0, midEnv[i] - midEnv[i - 1]);
+
+          const bassScore = bassFlux * 0.72 + bassEnv[i] * 0.28;
+          const midScore = midFlux * 0.75 + midEnv[i] * 0.25;
+
+          if (focusMode === 'bass_only' || focusMode === 'heavy_only') {
+            onsetCurve[i] = bassScore;
+          } else {
+            onsetCurve[i] = bassScore * 0.65 + midScore * 0.35;
+          }
+        }
+
+        // Normalisasi skor menggunakan persentil ke-99 agar tidak terdistorsi satu lonjakan ekstrem
+        const sortedCopy = Float32Array.from(onsetCurve).sort();
+        const refMax = Math.max(0.0001, sortedCopy[Math.floor(numFrames * 0.992)] || sortedCopy[numFrames - 1]);
+        for (let i = 0; i < numFrames; i++) {
+          onsetCurve[i] = Math.min(1.25, onsetCurve[i] / refMax);
+        }
+
+        // Pemetaan slider sensitivitas (20..95) ke pengali ambang batas adaptif
+        const normSens = (sensitivityPct - 20) / 75; // 0 (ketat) -> 1 (sensitif)
+        const stdMultiplier = focusMode === 'heavy_only' ? 1.85 - normSens * 0.65 : 1.55 - normSens * 1.05;
+        const noiseFloor = focusMode === 'heavy_only' ? 0.32 - normSens * 0.12 : 0.18 - normSens * 0.11;
+
+        const halfWindow = 45; // ±450 ms jendela adaptif lokal
+        const minGapFrames = Math.max(8, Math.round(cooldownMs / 10));
+        const rawPeaks = [];
+
+        for (let i = 2; i < numFrames - 2; i++) {
+          const val = onsetCurve[i];
+          if (val < noiseFloor) continue;
+
+          // Harus merupakan puncak lokal
+          if (val < onsetCurve[i - 1] || val < onsetCurve[i + 1]) continue;
+
+          // Hitung rata-rata & standar deviasi lokal
+          const wStart = Math.max(0, i - halfWindow);
+          const wEnd = Math.min(numFrames - 1, i + halfWindow);
+          const count = wEnd - wStart + 1;
+
+          let sum = 0;
+          for (let j = wStart; j <= wEnd; j++) sum += onsetCurve[j];
+          const mean = sum / count;
+
+          let sqDiff = 0;
+          for (let j = wStart; j <= wEnd; j++) {
+            const d = onsetCurve[j] - mean;
+            sqDiff += d * d;
+          }
+          const std = Math.sqrt(sqDiff / count);
+          const adaptiveThreshold = Math.max(noiseFloor, mean + stdMultiplier * std);
+
+          if (val >= adaptiveThreshold) {
+            const prevPeak = rawPeaks[rawPeaks.length - 1];
+            if (prevPeak && i - prevPeak.frame < minGapFrames) {
+              // Jika muncul dentuman yang lebih kuat dalam jarak cooldown, ganti puncak sebelumnya
+              if (val > prevPeak.score) {
+                rawPeaks[rawPeaks.length - 1] = { frame: i, score: val };
+              }
+            } else {
+              rawPeaks.push({ frame: i, score: val });
+            }
+          }
+        }
+
+        // Susun detail tiap beat (klasifikasi Heavy Drop vs Bass Beat vs Mid Punch)
+        const beats = rawPeaks.map(function (pk, idx) {
+          const f = pk.frame;
+          const timeSec = Number((f * frameStepSeconds).toFixed(3));
+          const bVal = bassEnv[f];
+          const mVal = midEnv[f];
+          const bassShare = bVal + mVal > 0 ? bVal / (bVal + mVal) : 0.5;
+          const intensityPct = Math.min(100, Math.max(15, Math.round(pk.score * 88)));
+
+          let beatType = 'BASS_BEAT';
+          let label = 'Kick / Bass';
+          let suggestedEffect = 'Zoom In / Beat Cut';
+
+          if (bassShare >= 0.58 && intensityPct >= 70) {
+            beatType = 'HEAVY_DROP';
+            label = '🔥 Heavy Drop';
+            suggestedEffect = 'Zoom + Shake + Flash';
+          } else if (bassShare < 0.46) {
+            beatType = 'MID_PUNCH';
+            label = '⚡ Snare / Punch';
+            suggestedEffect = 'Whip / Transisi / Velocity';
+          }
+
+          const prevTime = idx > 0 ? Number(((rawPeaks[idx - 1].frame) * frameStepSeconds).toFixed(3)) : 0;
+
+          return {
+            index: idx + 1,
+            time_seconds: timeSec,
+            time_formatted: formatTimestamp(timeSec),
+            type: beatType,
+            label: label,
+            intensity_percent: intensityPct,
+            bass_dominance_percent: Math.round(bassShare * 100),
+            delta_seconds: Number((timeSec - prevTime).toFixed(3)),
+            suggested_effect: suggestedEffect,
+          };
+        });
+
+        // Estimasi BPM dari selisih waktu antar beat (Inter-Onset Intervals)
+        const estimatedBpm = estimateBpmFromBeats(beats);
+        const heavyCount = beats.filter(function (b) {
+          return b.type === 'HEAVY_DROP';
+        }).length;
+
+        currentResultData = {
+          metadata: {
+            source_file: fileName,
+            audio_duration_seconds: Number(duration.toFixed(3)),
+            audio_duration_formatted: formatTimestamp(duration),
+            estimated_bpm: estimatedBpm,
+            beat_interval_seconds: estimatedBpm ? Number((60 / estimatedBpm).toFixed(3)) : null,
+            total_beats: beats.length,
+            heavy_bass_drops: heavyCount,
+            settings: {
+              focus_mode: focusMode,
+              cooldown_ms: cooldownMs,
+              sensitivity_percent: sensitivityPct,
+            },
+            generated_at: new Date().toISOString(),
+          },
+          beats: beats,
+        };
+
+        renderResults();
+      }
+
+      function estimateBpmFromBeats(beats) {
+        if (!beats || beats.length < 4) return null;
+        const bpmBuckets = new Map();
+
+        for (let i = 1; i < beats.length; i++) {
+          const dt = beats[i].time_seconds - beats[i - 1].time_seconds;
+          if (dt <= 0.15 || dt > 1.5) continue;
+
+          let bpm = 60 / dt;
+          while (bpm < 78) bpm *= 2;
+          while (bpm > 168) bpm /= 2;
+
+          const rounded = Math.round(bpm);
+          // Beri bobot lebih pada selisih beat yang konsisten
+          for (let offset = -1; offset <= 1; offset++) {
+            const key = rounded + offset;
+            const weight = offset === 0 ? 2 : 1;
+            bpmBuckets.set(key, (bpmBuckets.get(key) || 0) + weight);
+          }
+        }
+
+        let bestBpm = null;
+        let maxVotes = 0;
+        bpmBuckets.forEach(function (votes, bpm) {
+          if (votes > maxVotes) {
+            maxVotes = votes;
+            bestBpm = bpm;
+          }
+        });
+        return bestBpm;
+      }
+
+      // =========================================================
+      // 6. VISUALISASI WAVEFORM CANVAS (RESPONSIVE RETINA)
+      // =========================================================
+      function drawWaveformCanvas() {
+        if (!analysisCache || !currentResultData) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = waveformContainer.getBoundingClientRect();
+        const width = Math.max(200, rect.width);
+        const height = Math.max(80, rect.height);
+
+        if (waveformCanvas.width !== Math.round(width * dpr) || waveformCanvas.height !== Math.round(height * dpr)) {
+          waveformCanvas.width = Math.round(width * dpr);
+          waveformCanvas.height = Math.round(height * dpr);
+        }
+
+        const ctx = waveformCanvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const { waveformVisual, duration } = analysisCache;
+        const beats = currentResultData.beats;
+        const currentTime = audioPlayer.currentTime || 0;
+        const playheadX = duration > 0 ? (currentTime / duration) * width : 0;
+
+        // 1. Gambar garis vertikal penanda setiap titik beat
+        beats.forEach(function (b) {
+          const x = (b.time_seconds / duration) * width;
+          const isHeavy = b.type === 'HEAVY_DROP';
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.lineWidth = isHeavy ? 1.8 : 1;
+          ctx.strokeStyle = isHeavy ? 'rgba(244, 63, 94, 0.55)' : 'rgba(52, 211, 153, 0.25)';
+          ctx.stroke();
+
+          // Titik puncak di bagian atas untuk Heavy Drop
+          if (isHeavy) {
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.arc(x, 6, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        // 2. Gambar batang waveform simetris
+        const bins = waveformVisual.length;
+        const barStep = width / bins;
+        const barWidth = Math.max(1.5, barStep * 0.65);
+        const midY = height / 2;
+
+        for (let i = 0; i < bins; i++) {
+          const x = i * barStep;
+          const amp = Math.max(0.06, waveformVisual[i]);
+          const barHeight = amp * (height * 0.72);
+          const isPlayed = x <= playheadX;
+
+          ctx.fillStyle = isPlayed ? 'rgba(244, 63, 94, 0.85)' : 'rgba(161, 161, 170, 0.35)';
+          ctx.fillRect(x, midY - barHeight / 2, barWidth, barHeight);
+        }
+
+        // 3. Gambar garis playhead putih terang
+        if (duration > 0) {
+          ctx.beginPath();
+          ctx.moveTo(playheadX, 0);
+          ctx.lineTo(playheadX, height);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================
+      // 7. FORMAT OUTPUT TXT, RENDER KARTU BEAT & SIMULATOR
+      // =========================================================
+      function buildTxtOutput() {
+        if (!currentResultData) return '';
+        const mode = txtFormatSelect.value;
+        const { metadata, beats } = currentResultData;
+
+        if (mode === 'seconds_list') {
+          return beats
+            .map(function (b) {
+              return b.time_seconds.toFixed(3);
+            })
+            .join(', ');
+        }
+
+        if (mode === 'timecode_only') {
+          return beats
+            .map(function (b) {
+              return b.time_formatted;
+            })
+            .join('\n');
+        }
+
+        // Default: editor_guide
+        const header =
+          '=== PANDUAN BEAT & JEDAG-JEDUG ===\n' +
+          'File      : ' + metadata.source_file + '\n' +
+          'Durasi    : ' + metadata.audio_duration_formatted + '\n' +
+          'Est. BPM  : ' + (metadata.estimated_bpm || '-') + ' BPM\n' +
+          'Total Beat: ' + metadata.total_beats + ' (' + metadata.heavy_bass_drops + ' Heavy Drop)\n' +
+          '==================================\n\n';
+
+        const lines = beats.map(function (b) {
+          const tag = b.type === 'HEAVY_DROP' ? '🔥 HEAVY DROP' : b.type === 'BASS_BEAT' ? '💥 BASS BEAT ' : '⚡ MID PUNCH ';
+          return (
+            '[' +
+            b.time_formatted +
+            '] ' +
+            tag +
+            ' (' +
+            b.time_seconds.toFixed(2) +
+            's) | Power ' +
+            b.intensity_percent +
+            '% — ' +
+            b.suggested_effect
+          );
+        });
+
+        return header + lines.join('\n');
+      }
+
+      function renderResults() {
+        if (!currentResultData) return;
+        const { metadata, beats } = currentResultData;
+
+        statBpm.textContent = metadata.estimated_bpm ? metadata.estimated_bpm + ' BPM' : '--';
+        statTotalBeats.textContent = String(metadata.total_beats);
+        statHeavyDrops.textContent = String(metadata.heavy_bass_drops);
+
+        // Render kartu beat
+        beatCardsContainer.innerHTML = '';
+        const visibleBeats = showOnlyHeavyCards
+          ? beats.filter(function (b) {
+              return b.type === 'HEAVY_DROP';
+            })
+          : beats;
+
+        if (visibleBeats.length === 0) {
+          beatCardsContainer.innerHTML =
+            '<p class="col-span-full text-xs text-zinc-500 text-center py-4">Tidak ada beat terdeteksi dengan pengaturan sensitivitas saat ini.</p>';
+        } else {
+          visibleBeats.forEach(function (b) {
+            const isHeavy = b.type === 'HEAVY_DROP';
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.dataset.time = b.time_seconds;
+            card.dataset.index = b.index;
+            card.className =
+              'beat-card p-2.5 rounded-xl border text-left transition active:scale-95 flex flex-col justify-between gap-1 ' +
+              (isHeavy
+                ? 'bg-rose-950/35 hover:bg-rose-950/60 border-rose-500/40'
+                : 'bg-zinc-900 hover:bg-zinc-800/90 border-zinc-800');
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-1';
+
+            const timeEl = document.createElement('span');
+            timeEl.className = 'text-xs sm:text-sm font-bold font-mono ' + (isHeavy ? 'text-rose-300' : 'text-emerald-300');
+            timeEl.textContent = b.time_formatted;
+
+            const secEl = document.createElement('span');
+            secEl.className = 'text-[10px] font-mono text-zinc-400';
+            secEl.textContent = b.time_seconds.toFixed(2) + 's';
+
+            topRow.appendChild(timeEl);
+            topRow.appendChild(secEl);
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'text-[11px] font-medium text-zinc-200 truncate';
+            labelEl.textContent = b.label + ' (' + b.intensity_percent + '%)';
+
+            const effEl = document.createElement('span');
+            effEl.className = 'text-[10px] text-zinc-400 truncate';
+            effEl.textContent = b.suggested_effect;
+
+            card.appendChild(topRow);
+            card.appendChild(labelEl);
+            card.appendChild(effEl);
+
+            card.addEventListener('click', function () {
+              if (audioPlayer && audioPlayer.src) {
+                audioPlayer.currentTime = Math.max(0, b.time_seconds - 0.05);
+                audioPlayer.play().catch(function () {});
+              }
+            });
+
+            beatCardsContainer.appendChild(card);
+          });
+        }
+
+        jsonPreviewBox.textContent = JSON.stringify(currentResultData, null, 2);
+        txtPreviewBox.textContent = buildTxtOutput();
+
+        resultSection.classList.remove('hidden');
+        drawWaveformCanvas();
+      }
+
+      // Loop animasi saat audio diputar untuk simulator kilat Jedag-Jedug & playhead mulus
+      function startPlaybackAnimationLoop() {
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+
+        function tick() {
+          drawWaveformCanvas();
+
+          if (!audioPlayer.paused && currentResultData && currentResultData.beats.length > 0) {
+            const now = audioPlayer.currentTime;
+            const beats = currentResultData.beats;
+
+            for (let i = 0; i < beats.length; i++) {
+              const b = beats[i];
+              if (Math.abs(now - b.time_seconds) <= 0.045 && lastTriggeredBeatIndex !== b.index) {
+                lastTriggeredBeatIndex = b.index;
+                triggerVisualBeatFlash(b);
+                break;
+              }
+            }
+          }
+
+          animFrameId = requestAnimationFrame(tick);
+        }
+
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      function triggerVisualBeatFlash(beat) {
+        const isHeavy = beat.type === 'HEAVY_DROP';
+        liveBeatFlashBox.textContent = isHeavy ? '🔥 JEDAG! (' + beat.time_formatted + ')' : '💥 BEAT (' + beat.time_formatted + ')';
+        liveBeatFlashBox.className = isHeavy
+          ? 'px-2.5 py-1 rounded-lg bg-rose-500 text-white border border-rose-300 text-[11px] font-mono font-bold scale-105 shadow-lg shadow-rose-500/40 transition-all duration-75'
+          : 'px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 border border-emerald-300 text-[11px] font-mono font-bold transition-all duration-75';
+
+        headerPulseIcon.classList.add('scale-110');
+
+        setTimeout(function () {
+          liveBeatFlashBox.className =
+            'px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono font-semibold text-zinc-400 transition-all duration-150';
+          headerPulseIcon.classList.remove('scale-110');
+        }, 120);
+      }
+
+      // =========================================================
+      // 8. DOWNLOAD & CLIPBOARD HELPERS
+      // =========================================================
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      }
+
+      function copyTextToClipboard(text, label) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(label + ' berhasil disalin ke clipboard!', 'success');
+        } catch (err) {
+          showToast('Gagal menyalin ' + label + '.', 'error');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      // =========================================================
+      // 9. EVENT LISTENERS
+      // =========================================================
+      mediaFileInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        selectedFile = file;
+        analysisCache = null;
+        lastTriggeredBeatIndex = -1;
+
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        selectedFileName.textContent = file.name;
+        selectedFileMeta.textContent = 'Ukuran: ' + sizeMB + ' MB • Siap dianalisis secara lokal';
+
+        if (audioObjectUrl) {
+          URL.revokeObjectURL(audioObjectUrl);
+        }
+        audioObjectUrl = URL.createObjectURL(file);
+        audioPlayer.src = audioObjectUrl;
+
+        analyzeBtn.disabled = false;
+      });
+
+      analyzeBtn.addEventListener('click', async function () {
+        if (!selectedFile) {
+          showToast('Pilih file lagu atau video terlebih dahulu.', 'error');
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        analyzeSpinner.classList.remove('hidden');
+        analyzeBtnText.textContent = 'Memindai Frekuensi Bass & Beat...';
+        updateStatus('loading', 'Menganalisis...');
+
+        try {
+          analysisCache = await extractFrequencyEnvelopes(selectedFile);
+          detectBeatsFromEnvelopes();
+          startPlaybackAnimationLoop();
+
+          updateStatus('ready', 'Selesai');
+          showToast(
+            'Terdeteksi ' +
+              currentResultData.metadata.total_beats +
+              ' beat (' +
+              currentResultData.metadata.heavy_bass_drops +
+              ' heavy drop)!',
+            'success'
+          );
+          resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (err) {
+          console.error('Gagal menganalisis audio:', err);
+          updateStatus('error', 'Gagal Decode');
+          showToast('Gagal membaca audio dari file ini: ' + (err.message || 'Format tidak didukung'), 'error');
+        } finally {
+          analyzeBtn.disabled = false;
+          analyzeSpinner.classList.add('hidden');
+          analyzeBtnText.textContent = 'Deteksi Titik Beat & Jedag-Jedug';
+        }
+      });
+
+      // Re-kalibrasi instan saat slider atau dropdown diubah
+      sensitivitySlider.addEventListener('input', function () {
+        const val = parseInt(sensitivitySlider.value, 10);
+        let desc = 'Seimbang';
+        if (val < 40) desc = 'Ketat / Drop Keras';
+        else if (val > 78) desc = 'Sangat Sensitif';
+        sensitivityValueLabel.textContent = val + '% (' + desc + ')';
+
+        if (analysisCache) {
+          detectBeatsFromEnvelopes();
+        }
+      });
+
+      focusModeSelect.addEventListener('change', function () {
+        if (analysisCache) detectBeatsFromEnvelopes();
+      });
+
+      cooldownSelect.addEventListener('change', function () {
+        if (analysisCache) detectBeatsFromEnvelopes();
+      });
+
+      // Ketuk grafik waveform untuk melompat ke detik tersebut
+      function handleWaveformSeek(clientX) {
+        if (!analysisCache || !audioPlayer.src) return;
+        const rect = waveformContainer.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        audioPlayer.currentTime = ratio * analysisCache.duration;
+        lastTriggeredBeatIndex = -1;
+        drawWaveformCanvas();
+      }
+
+      waveformContainer.addEventListener('click', function (e) {
+        handleWaveformSeek(e.clientX);
+      });
+
+      waveformContainer.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches[0]) {
+          handleWaveformSeek(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', drawWaveformCanvas);
+
+      filterHeavyOnlyBtn.addEventListener('click', function () {
+        showOnlyHeavyCards = !showOnlyHeavyCards;
+        filterHeavyOnlyBtn.textContent = showOnlyHeavyCards ? 'Hanya Heavy Drop 🔥' : 'Tampilkan Semua';
+        filterHeavyOnlyBtn.className = showOnlyHeavyCards
+          ? 'px-2.5 py-1 rounded-lg bg-rose-950/70 text-rose-200 border border-rose-500/50 text-[11px] font-medium transition'
+          : 'px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700/80 text-[11px] font-medium transition';
+        renderResults();
+      });
+
+      txtFormatSelect.addEventListener('change', function () {
+        txtPreviewBox.textContent = buildTxtOutput();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(function (b) {
+            b.className = 'tab-btn flex-1 py-2 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+          });
+          btn.className = 'tab-btn flex-1 py-2 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+
+          document.querySelectorAll('.tab-panel').forEach(function (panel) {
+            panel.classList.add('hidden');
+          });
+          document.getElementById('tab-' + target).classList.remove('hidden');
+        });
+      });
+
+      downloadJsonBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        const baseName = (selectedFile && selectedFile.name ? selectedFile.name : 'lagu').replace(/\.[^/.]+$/, '');
+        triggerDownload(
+          JSON.stringify(currentResultData, null, 2),
+          baseName + '-beat-jedag-jedug.json',
+          'application/json'
+        );
+      });
+
+      downloadTxtBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        const baseName = (selectedFile && selectedFile.name ? selectedFile.name : 'lagu').replace(/\.[^/.]+$/, '');
+        triggerDownload(
+          buildTxtOutput(),
+          baseName + '-beat-jedag-jedug.txt',
+          'text/plain;charset=utf-8'
+        );
+      });
+
+      copyJsonBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        copyTextToClipboard(JSON.stringify(currentResultData, null, 2), 'JSON');
+      });
+
+      copyTxtBtn.addEventListener('click', function () {
+        if (!currentResultData) return;
+        copyTextToClipboard(buildTxtOutput(), 'TXT');
+      });
+    })();
+  </script>
+</body>
+</html>
+
