@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Termux Motion Studio — Modular Shell</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #10b981;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      border: 2px solid #ecfdf5;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#070b14] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Header Studio -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#070b14]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-mono-code font-bold text-lg shadow-lg shadow-emerald-500/10">
+          &gt;_
+        </div>
+        <div>
+          <h1 id="studioHeaderTitle" class="text-base sm:text-lg font-bold tracking-tight text-white">Termux Motion Studio</h1>
+          <p class="text-xs text-slate-400">Deterministic Virtual Clock • <span class="text-emerald-400 font-mono-code">html2video</span></p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="deviceBadge" class="rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-300">
+          Mendeteksi perangkat...
+        </span>
+        <button id="openPasteModalBtn" type="button" class="rounded-xl border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] px-3.5 py-2 text-xs font-bold text-emerald-300 transition shadow-sm shadow-emerald-500/10">
+          📋 Kolom Kode Animasi
+        </button>
+        <button id="exportPdfBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 active:scale-[0.98] px-3.5 py-2 text-xs font-semibold text-slate-200 transition">
+          Ekspor PDF Guide
+        </button>
+        <button id="exportHtmlBtn" type="button" class="rounded-xl border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-[0.98] px-3.5 py-2 text-xs font-semibold text-cyan-300 transition">
+          Ekspor animasi.html
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Status DOM -->
+  <div id="statusBannerContainer" class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 hidden">
+    <div id="statusBanner" class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm shadow-lg">
+      <div class="flex items-center gap-2.5">
+        <span id="statusBannerIcon" class="text-base font-bold">●</span>
+        <span id="statusBannerText" class="leading-snug"></span>
+      </div>
+      <button id="closeBannerBtn" type="button" class="rounded-lg px-2 py-1 text-xs font-semibold opacity-75 hover:opacity-100">
+        Tutup
+      </button>
+    </div>
+  </div>
+
+  <!-- Konten Utama -->
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-7">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- Kolom Kiri: Pratinjau Kanvas & Kontrol Timeline -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-3 sm:p-5 shadow-2xl">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="activeMoodBadge" class="rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                INTRO
+              </span>
+              <span id="activeSceneLabel" class="text-xs font-medium text-slate-400">Segmen 1 / 1</span>
+            </div>
+            <span id="canvasAspectBadge" class="font-mono-code text-xs text-slate-400">1080 × 1080 px (1:1)</span>
+          </div>
+
+          <div id="previewStageContainer" class="relative mx-auto w-full max-w-[520px] aspect-square overflow-hidden rounded-2xl border border-slate-700/80 bg-[#050810] shadow-inner transition-all">
+            <canvas id="previewCanvas" width="1080" height="1080" class="block h-full w-full"></canvas>
+            <iframe id="liveHtmlIframe" title="Pratinjau HTML Penuh" sandbox="allow-scripts allow-same-origin" class="hidden h-full w-full border-0 bg-black"></iframe>
+          </div>
+
+          <!-- Kontrol Timeline & Pemutar -->
+          <div class="mt-4 flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+            <div class="flex items-center gap-3">
+              <button id="playPauseBtn" type="button" class="flex h-11 min-w-[104px] items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] px-4 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition">
+                <span id="playPauseIcon">▶</span>
+                <span id="playPauseText">Putar</span>
+              </button>
+
+              <div class="flex-1 flex flex-col gap-1">
+                <input id="timelineScrubber" type="range" min="0" max="60" step="0.05" value="0" class="w-full" aria-label="Penggeser waktu timeline">
+                <div class="flex justify-between font-mono-code text-[11px] text-slate-400">
+                  <span id="currentTimeDisplay">00:00.0</span>
+                  <span id="totalTimeDisplay">01:00.0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Unggah Audio Narasi -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+              <label for="audioUploadInput" class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-200 transition">
+                <span>🎙️ Unggah Audio Narasi (Opsional)</span>
+                <input id="audioUploadInput" type="file" accept="audio/*" class="hidden">
+              </label>
+              <div class="flex items-center gap-2">
+                <span id="audioFileName" class="text-xs text-slate-400 truncate max-w-[200px]">Belum ada audio</span>
+                <button id="clearAudioBtn" type="button" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daftar Segmen Otomatis dari TIMELINE_DATA -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <div class="mb-2.5 flex items-center justify-between">
+            <h2 id="segmentListHeading" class="text-xs font-bold uppercase tracking-wider text-slate-400">Timeline Adegan</h2>
+            <span class="text-[11px] text-slate-500">Ketuk segmen untuk melompat</span>
+          </div>
+          <div id="segmentListContainer" class="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2"></div>
+        </div>
+
+        <!-- Kolom Ketik / Paste Kode Animasi Langsung di Halaman -->
+        <div id="directCodeEditorCard" class="rounded-2xl border border-emerald-500/40 bg-slate-900/75 p-4 sm:p-5 shadow-xl">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Kolom Ketik / Paste Kode HTML Animasi Penuh</h2>
+              <p class="text-xs text-slate-400">Mendukung HTML penuh (<span class="font-semibold text-emerald-300">requestAnimationFrame / Canvas / SVG</span>) maupun <span class="font-mono-code text-cyan-300">TIMELINE_DATA</span></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label for="loadSnippetFileInput" class="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition">
+                <span>📂 Muat File</span>
+                <input id="loadSnippetFileInput" type="file" accept=".html,.htm,.js,.txt,text/html,text/plain,text/javascript" class="hidden">
+              </label>
+              <button id="clearSnippetBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">
+                🗑️ Hapus
+              </button>
+              <button id="resetDefaultEngineBtn" type="button" class="rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-300 transition">
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            id="animationCodeTextarea"
+            rows="9"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            placeholder="Ketuk di sini lalu tempel (Paste) kode HTML penuh (<!DOCTYPE html>...</html>) dari keyboard...&#10;&#10;Studio akan menyuntikkan Virtual Clock Deterministik sehingga animasi Canvas / requestAnimationFrame terekspor mulus sesuai FPS."
+            class="w-full rounded-xl border border-slate-700 bg-[#050810] p-3.5 font-mono-code text-xs leading-relaxed text-emerald-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none select-text"
+          ></textarea>
+
+          <div id="pasteValidationMsg" class="mt-2.5 hidden rounded-xl border border-rose-500/50 bg-rose-950/80 px-3.5 py-2.5 text-xs text-rose-200"></div>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
+              <input id="persistEngineCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500">
+              <span>Simpan otomatis di browser</span>
+            </label>
+            <button id="applyAnimationCodeBtn" type="button" class="rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.98] px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 transition">
+              ⚡ Terapkan &amp; Jalankan HTML
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kolom Kanan: Pengaturan Ekspor Video (Skill html2video / FFmpeg.wasm) -->
+      <section class="lg:col-span-5 flex flex-col gap-4">
+        <div class="rounded-2xl border border-emerald-500/30 bg-slate-900/75 p-4 sm:p-5 shadow-2xl">
+          <div class="mb-4 flex items-start justify-between gap-2 border-b border-slate-800 pb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <h2 class="text-base font-bold text-white">Ekspor Video MP4 (html2video)</h2>
+              </div>
+              <p class="mt-0.5 text-xs text-slate-400">Encoder H.264 / yuv420p client-side via FFmpeg.wasm Single-Thread</p>
+            </div>
+            <span id="exportRatioBadge" class="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2 py-1 font-mono-code text-[11px] font-semibold text-emerald-300">
+              MP4 • 1:1
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="aspectRatioSelect" class="mb-1.5 block text-xs font-semibold text-slate-300">
+                  Rasio Aspek Output
+                </label>
+                <select id="aspectRatioSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-medium text-white focus:border-emerald-500 focus:outline-none">
+                  <option value="auto" selected>Otomatis (Deteksi HTML)</option>
+                  <option value="1:1">1:1 Persegi (Instagram/Feed)</option>
+                  <option value="9:16">9:16 Vertikal (Reels/TikTok)</option>
+                  <option value="16:9">16:9 Lanskap (YouTube)</option>
+                  <option value="4:5">4:5 Potret Sosial</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="fpsSelect" class="mb-1.5 block text-xs font-semibold text-slate-300">
+                  Frame Rate (FPS)
+                </label>
+                <select id="fpsSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-medium text-white focus:border-emerald-500 focus:outline-none">
+                  <option value="30">30 FPS (Cepat &amp; Hemat RAM)</option>
+                  <option value="60" selected>60 FPS (Standar Sinematik)</option>
+                  <option value="90">90 FPS (Ekstra Halus)</option>
+                  <option value="120">120 FPS (High-Refresh)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="resolutionSelect" class="mb-1.5 block text-xs font-semibold text-slate-300">
+                Preset Resolusi (Mengikuti Rasio Aspek)
+              </label>
+              <select id="resolutionSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white focus:border-emerald-500 focus:outline-none">
+                <option value="480p">480p Mobile Safe (480 × 480 • ~18 KB/frame)</option>
+                <option value="720p">720p HD (720 × 720 • ~36 KB/frame)</option>
+                <option value="1080p" selected>1080p FHD (1080 × 1080 • ~75 KB/frame)</option>
+                <option value="2k">2K QHD (1440 × 1440 • ~125 KB/frame)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="durationModeSelect" class="mb-1.5 block text-xs font-semibold text-slate-300">
+                Rentang Durasi Render
+              </label>
+              <select id="durationModeSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-white focus:border-emerald-500 focus:outline-none">
+                <option value="full">Full Durasi (Seluruh Timeline)</option>
+                <option value="part">Per Bagian (15.0s • Aman RAM Mobile)</option>
+                <option value="active">Klip Aktif (Segmen Saat Ini di Pratinjau)</option>
+              </select>
+            </div>
+
+            <!-- Sub-Pemilih Bagian 15 Detik (Terisi Otomatis Sesuai total_duration) -->
+            <div id="partSelectorWrapper" class="hidden">
+              <label for="partIndexSelect" class="mb-1.5 block text-xs font-semibold text-cyan-300">
+                Pilih Bagian Segmen (15.0 Detik)
+              </label>
+              <select id="partIndexSelect" class="w-full rounded-xl border border-cyan-500/40 bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-cyan-100 focus:border-cyan-400 focus:outline-none"></select>
+            </div>
+
+            <div class="rounded-xl border border-slate-800 bg-slate-950/90 p-3.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">Durasi Klip Target:</span>
+                <span id="estDurationText" class="font-mono-code font-bold text-white">0.0 detik</span>
+              </div>
+              <div class="mt-1.5 flex items-center justify-between text-xs">
+                <span class="text-slate-400">Total Frame Render:</span>
+                <span id="estFramesText" class="font-mono-code font-bold text-cyan-300">0 frame</span>
+              </div>
+              <div class="mt-1.5 flex items-center justify-between text-xs">
+                <span class="text-slate-400">Estimasi Buffer MEMFS:</span>
+                <span id="estMemoryText" class="font-mono-code font-bold text-emerald-400">~0 MB</span>
+              </div>
+
+              <div id="memoryWarningBox" class="mt-3 hidden rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <p id="memoryWarningMsg" class="leading-relaxed"></p>
+                <button id="applySafePresetBtn" type="button" class="mt-2 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 px-3 py-1.5 text-[11px] font-bold text-amber-100 transition">
+                  Gunakan Preset Aman (720p • 30 FPS • Bagian 15s)
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button id="startExportMp4Btn" type="button" class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/25 transition">
+                <span>🎬 Render &amp; Ekspor MP4 Sekarang</span>
+              </button>
+
+              <button id="cancelExportMp4Btn" type="button" class="hidden w-full items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 px-4 py-2.5 text-xs font-bold text-rose-200 transition">
+                <span>✕ Batalkan Proses Render</span>
+              </button>
+            </div>
+
+            <div id="exportProgressCard" class="hidden rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+              <div class="mb-1.5 flex items-center justify-between text-xs">
+                <span id="exportProgressLabel" class="font-semibold text-emerald-300">Menyiapkan FFmpeg.wasm...</span>
+                <span id="exportProgressPct" class="font-mono-code font-bold text-white">0%</span>
+              </div>
+              <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div id="exportProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-150"></div>
+              </div>
+            </div>
+
+            <div id="exportResultCard" class="hidden rounded-2xl border border-emerald-500/40 bg-slate-950 p-4">
+              <div class="mb-2.5 flex items-center justify-between">
+                <span class="text-xs font-bold text-emerald-400">✓ Video MP4 Siap Diputar &amp; Disimpan</span>
+                <span id="exportResultMeta" class="font-mono-code text-[11px] text-slate-400"></span>
+              </div>
+
+              <video id="exportedVideoPreview" controls playsinline loop class="w-full aspect-square rounded-xl border border-slate-800 bg-black"></video>
+
+              <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button id="shareVideoBtn" type="button" class="hidden items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2.5 text-xs font-bold text-slate-950 transition">
+                  <span>📲 Simpan ke Galeri / Bagikan</span>
+                </button>
+                <a id="downloadMp4Link" href="#" download="termux-motion-video.mp4" class="flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 px-3.5 py-2.5 text-xs font-bold text-cyan-200 transition">
+                  <span>⬇ Unduh File MP4</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- SLOT_ANIMASI_START -->
+  <script id="core-render-engine">
+    const TIMELINE_DATA = {
+      task: "Template Kanvas Siap Pakai",
+      total_duration: 10.0,
+      timeline: [
+        {
+          id: 1,
+          start: 0.0,
+          end: 10.0,
+          mood: "intro",
+          text: "Tempel kode HTML penuh atau TIMELINE_DATA\ndi Kolom Kode Animasi di bawah",
+          highlight: ["HTML penuh", "TIMELINE_DATA"],
+          hero3d: "READY SLOT",
+          sub3d: "MODULAR STUDIO ENGINE"
+        }
+      ]
+    };
+
+    function getSceneAtTime(timeSec) {
+      const list = TIMELINE_DATA.timeline;
+      const t = Math.max(0, Math.min(TIMELINE_DATA.total_duration - 0.001, timeSec));
+      for (let i = 0; i < list.length; i++) {
+        if (t >= list[i].start && t < list[i].end) return list[i];
+      }
+      return list[list.length - 1];
+    }
+
+    function renderSceneAtTime(ctx, targetWidth, targetHeight, timeSec) {
+      const scene = getSceneAtTime(timeSec);
+      ctx.save();
+      ctx.scale(targetWidth / 1080, targetHeight / 1080);
+
+      ctx.fillStyle = "#070b14";
+      ctx.fillRect(0, 0, 1080, 1080);
+
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * Math.PI);
+      ctx.strokeStyle = "rgba(16, 185, 129, " + (0.65 + pulse * 0.35).toFixed(3) + ")";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(80, 80, 920, 920, 36);
+      ctx.stroke();
+
+      ctx.fillStyle = "#10b981";
+      ctx.font = "800 72px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(scene.hero3d || "READY", 540, 440);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 32px 'Inter', sans-serif";
+      const lines = scene.text.split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], 540, 560 + i * 48);
+      }
+
+      ctx.restore();
+    }
+
+    window.TIMELINE_DATA = TIMELINE_DATA;
+    window.getSceneAtTime = getSceneAtTime;
+    window.renderSceneAtTime = renderSceneAtTime;
+  </script>
+  <!-- SLOT_ANIMASI_END -->
+
+  <!-- Mesin Inti Studio (UI, Virtual Clock Deterministik, Audio, PDF Guide & FFmpeg.wasm) -->
+  <script>
+    (function () {
+      const STORAGE_ENGINE_KEY = "termux_studio_custom_engine_v3";
+      const DEFAULT_ENGINE_SOURCE = document.getElementById("core-render-engine").textContent;
+      let activeEngineSource = DEFAULT_ENGINE_SOURCE;
+      let activeFullHtmlSource = "";
+      let detectedAutoCanvasSpec = { width: 1080, height: 1080, ratioLabel: "1:1" };
+      let activeCanvasSpec = { width: 1080, height: 1080, ratioLabel: "1:1" };
+      let isIframeMode = false;
+      let iframeReady = false;
+      let iframeLastVirtualSec = 0;
+
+      const IS_IOS_DEVICE = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+      const BASE_QUALITY_TIERS = {
+        "480p": { shortSide: 480, jpegQuality: 0.80, crf: "21", baseKb: 18 },
+        "720p": { shortSide: 720, jpegQuality: 0.84, crf: "19", baseKb: 36 },
+        "1080p": { shortSide: 1080, jpegQuality: 0.85, crf: "20", baseKb: 75 },
+        "2k": { shortSide: 1440, jpegQuality: 0.84, crf: "21", baseKb: 125 }
+      };
+
+      const studioHeaderTitle = document.getElementById("studioHeaderTitle");
+      const canvasAspectBadge = document.getElementById("canvasAspectBadge");
+      const exportRatioBadge = document.getElementById("exportRatioBadge");
+      const previewStageContainer = document.getElementById("previewStageContainer");
+      const previewCanvas = document.getElementById("previewCanvas");
+      const previewCtx = previewCanvas.getContext("2d");
+      const liveHtmlIframe = document.getElementById("liveHtmlIframe");
+      const playPauseBtn = document.getElementById("playPauseBtn");
+      const playPauseIcon = document.getElementById("playPauseIcon");
+      const playPauseText = document.getElementById("playPauseText");
+      const timelineScrubber = document.getElementById("timelineScrubber");
+      const currentTimeDisplay = document.getElementById("currentTimeDisplay");
+      const totalTimeDisplay = document.getElementById("totalTimeDisplay");
+      const activeMoodBadge = document.getElementById("activeMoodBadge");
+      const activeSceneLabel = document.getElementById("activeSceneLabel");
+      const segmentListHeading = document.getElementById("segmentListHeading");
+      const segmentListContainer = document.getElementById("segmentListContainer");
+
+      const openPasteModalBtn = document.getElementById("openPasteModalBtn");
+      const directCodeEditorCard = document.getElementById("directCodeEditorCard");
+      const loadSnippetFileInput = document.getElementById("loadSnippetFileInput");
+      const clearSnippetBtn = document.getElementById("clearSnippetBtn");
+      const resetDefaultEngineBtn = document.getElementById("resetDefaultEngineBtn");
+      const animationCodeTextarea = document.getElementById("animationCodeTextarea");
+      const pasteValidationMsg = document.getElementById("pasteValidationMsg");
+      const persistEngineCheckbox = document.getElementById("persistEngineCheckbox");
+      const applyAnimationCodeBtn = document.getElementById("applyAnimationCodeBtn");
+
+      const audioUploadInput = document.getElementById("audioUploadInput");
+      const audioFileName = document.getElementById("audioFileName");
+      const clearAudioBtn = document.getElementById("clearAudioBtn");
+
+      const deviceBadge = document.getElementById("deviceBadge");
+      const aspectRatioSelect = document.getElementById("aspectRatioSelect");
+      const resolutionSelect = document.getElementById("resolutionSelect");
+      const fpsSelect = document.getElementById("fpsSelect");
+      const durationModeSelect = document.getElementById("durationModeSelect");
+      const partSelectorWrapper = document.getElementById("partSelectorWrapper");
+      const partIndexSelect = document.getElementById("partIndexSelect");
+
+      const estDurationText = document.getElementById("estDurationText");
+      const estFramesText = document.getElementById("estFramesText");
+      const estMemoryText = document.getElementById("estMemoryText");
+      const memoryWarningBox = document.getElementById("memoryWarningBox");
+      const memoryWarningMsg = document.getElementById("memoryWarningMsg");
+      const applySafePresetBtn = document.getElementById("applySafePresetBtn");
+
+      const startExportMp4Btn = document.getElementById("startExportMp4Btn");
+      const cancelExportMp4Btn = document.getElementById("cancelExportMp4Btn");
+      const exportProgressCard = document.getElementById("exportProgressCard");
+      const exportProgressLabel = document.getElementById("exportProgressLabel");
+      const exportProgressPct = document.getElementById("exportProgressPct");
+      const exportProgressBar = document.getElementById("exportProgressBar");
+
+      const exportResultCard = document.getElementById("exportResultCard");
+      const exportResultMeta = document.getElementById("exportResultMeta");
+      const exportedVideoPreview = document.getElementById("exportedVideoPreview");
+      const shareVideoBtn = document.getElementById("shareVideoBtn");
+      const downloadMp4Link = document.getElementById("downloadMp4Link");
+
+      const exportPdfBtn = document.getElementById("exportPdfBtn");
+      const exportHtmlBtn = document.getElementById("exportHtmlBtn");
+
+      const statusBannerContainer = document.getElementById("statusBannerContainer");
+      const statusBanner = document.getElementById("statusBanner");
+      const statusBannerIcon = document.getElementById("statusBannerIcon");
+      const statusBannerText = document.getElementById("statusBannerText");
+      const closeBannerBtn = document.getElementById("closeBannerBtn");
+
+      let partRanges = [];
+      let currentTimeSec = 0;
+      let isPlaying = false;
+      let lastFrameTimestamp = null;
+      let previewRafId = null;
+
+      let uploadedAudioFile = null;
+      let uploadedAudioUrl = null;
+      const audioPlayer = new Audio();
+      audioPlayer.preload = "auto";
+
+      let isExporting = false;
+      let cancelExportRequested = false;
+      let lastExportedBlob = null;
+      let lastExportedUrl = null;
+      let lastExportedFilename = "termux-motion-video.mp4";
+
+      /**
+       * Menyuntikkan Virtual Clock & Frame-Stepping Runtime Shim ke dalam HTML standalone
+       * sehingga animasi berbasis requestAnimationFrame / performance.now() / setTimeout / CSS
+       * maju secara deterministik tepat 1/FPS per frame saat pratinjau maupun ekspor MP4.
+       */
+      function injectVirtualClockShim(rawHtml, forcedDpr) {
+        const dprBlock = forcedDpr
+          ? "try { Object.defineProperty(window, 'devicePixelRatio', { get: function() { return " + forcedDpr + "; }, configurable: true }); } catch (e) {}"
+          : "";
+
+        const shimScript = [
+          "<script>",
+          "(function() {",
+          "  if (window.__STUDIO_SHIM_INSTALLED__) return;",
+          "  window.__STUDIO_SHIM_INSTALLED__ = true;",
+          "  " + dprBlock,
+          "  var _realDateNow = Date.now.bind(Date);",
+          "  var virtualNowMs = 0;",
+          "  var baseEpochMs = _realDateNow();",
+          "  var rafQueue = new Map();",
+          "  var nextRafId = 1;",
+          "  var timers = [];",
+          "  var nextTimerId = 1;",
+          "  if (window.performance) {",
+          "    try {",
+          "      Object.defineProperty(window.performance, 'now', {",
+          "        value: function() { return virtualNowMs; },",
+          "        configurable: true,",
+          "        writable: true",
+          "      });",
+          "    } catch (e) {",
+          "      window.performance.now = function() { return virtualNowMs; };",
+          "    }",
+          "  }",
+          "  Date.now = function() { return Math.floor(baseEpochMs + virtualNowMs); };",
+          "  window.requestAnimationFrame = function(cb) {",
+          "    if (typeof cb !== 'function') return 0;",
+          "    var id = nextRafId++;",
+          "    rafQueue.set(id, cb);",
+          "    return id;",
+          "  };",
+          "  window.cancelAnimationFrame = function(id) { rafQueue.delete(id); };",
+          "  window.setTimeout = function(fn, delay) {",
+          "    var args = Array.prototype.slice.call(arguments, 2);",
+          "    var id = nextTimerId++;",
+          "    timers.push({ id: id, triggerMs: virtualNowMs + Math.max(0, Number(delay) || 0), intervalMs: 0, fn: fn, args: args });",
+          "    return id;",
+          "  };",
+          "  window.clearTimeout = function(id) {",
+          "    timers = timers.filter(function(t) { return t.id !== id; });",
+          "  };",
+          "  window.setInterval = function(fn, delay) {",
+          "    var args = Array.prototype.slice.call(arguments, 2);",
+          "    var id = nextTimerId++;",
+          "    var d = Math.max(1, Number(delay) || 16);",
+          "    timers.push({ id: id, triggerMs: virtualNowMs + d, intervalMs: d, fn: fn, args: args });",
+          "    return id;",
+          "  };",
+          "  window.clearInterval = function(id) {",
+          "    timers = timers.filter(function(t) { return t.id !== id; });",
+          "  };",
+          "  function flushTimersUpTo(targetMs) {",
+          "    var guard = 0;",
+          "    while (guard < 500) {",
+          "      guard++;",
+          "      timers.sort(function(a, b) { return a.triggerMs - b.triggerMs; });",
+          "      if (timers.length === 0 || timers[0].triggerMs > targetMs) break;",
+          "      var t = timers.shift();",
+          "      if (t.intervalMs > 0) {",
+          "        timers.push({ id: t.id, triggerMs: t.triggerMs + t.intervalMs, intervalMs: t.intervalMs, fn: t.fn, args: t.args });",
+          "      }",
+          "      try { if (typeof t.fn === 'function') t.fn.apply(window, t.args); } catch (e) {}",
+          "    }",
+          "  }",
+          "  function syncWebAnimations(ms) {",
+          "    try {",
+          "      if (document.getAnimations) {",
+          "        var anims = document.getAnimations();",
+          "        for (var i = 0; i < anims.length; i++) {",
+          "          anims[i].pause();",
+          "          anims[i].currentTime = ms;",
+          "        }",
+          "      }",
+          "    } catch (e) {}",
+          "  }",
+          "  function stepSingleTick(nextMs) {",
+          "    virtualNowMs = nextMs;",
+          "    flushTimersUpTo(virtualNowMs);",
+          "    syncWebAnimations(virtualNowMs);",
+          "    if (rafQueue.size > 0) {",
+          "      var batch = Array.from(rafQueue.entries());",
+          "      rafQueue.clear();",
+          "      for (var i = 0; i < batch.length; i++) {",
+          "        try { batch[i][1](virtualNowMs); } catch (e) {}",
+          "      }",
+          "    }",
+          "  }",
+          "  window.__STUDIO_GET_TIME_SEC__ = function() { return virtualNowMs / 1000; };",
+          "  window.__STUDIO_STEP_TO__ = function(targetSec, stepSec) {",
+          "    var targetMs = Math.max(0, targetSec * 1000);",
+          "    var incMs = Math.max(4, (stepSec || (1 / 60)) * 1000);",
+          "    if (targetMs <= virtualNowMs + 0.05) {",
+          "      stepSingleTick(virtualNowMs);",
+          "      return;",
+          "    }",
+          "    var safety = 0;",
+          "    while (virtualNowMs < targetMs - 0.05 && safety < 15000) {",
+          "      safety++;",
+          "      var nextMs = Math.min(targetMs, virtualNowMs + incMs);",
+          "      stepSingleTick(nextMs);",
+          "    }",
+          "  };",
+          "})();",
+          "<\/script>"
+        ].join("\n");
+
+        if (/<head[^>]*>/i.test(rawHtml)) {
+          return rawHtml.replace(/<head[^>]*>/i, function (m) {
+            return m + "\n" + shimScript;
+          });
+        }
+        if (/<html[^>]*>/i.test(rawHtml)) {
+          return rawHtml.replace(/<html[^>]*>/i, function (m) {
+            return m + "\n<head>" + shimScript + "</head>";
+          });
+        }
+        return shimScript + "\n" + rawHtml;
+      }
+
+      function mountPreviewIframe(rawHtml, seekSec) {
+        iframeReady = false;
+        iframeLastVirtualSec = 0;
+        liveHtmlIframe.onload = function () {
+          iframeReady = true;
+          try {
+            const iWin = liveHtmlIframe.contentWindow;
+            if (iWin) {
+              iWin.dispatchEvent(new Event("resize"));
+              if (typeof iWin.__STUDIO_STEP_TO__ === "function") {
+                iWin.__STUDIO_STEP_TO__(Math.max(0, seekSec || 0), 1 / 30);
+                iframeLastVirtualSec = Math.max(0, seekSec || 0);
+              }
+            }
+          } catch (e) {}
+        };
+        liveHtmlIframe.srcdoc = injectVirtualClockShim(rawHtml, null);
+      }
+
+      function getActiveTimelineData() {
+        return window.TIMELINE_DATA;
+      }
+
+      function computeEvenDimension(val) {
+        const rounded = Math.max(2, Math.round(val));
+        return rounded % 2 === 0 ? rounded : rounded + 1;
+      }
+
+      function formatRatioLabel(w, h) {
+        if (!w || !h) return "1:1";
+        const ratio = w / h;
+        if (Math.abs(ratio - 1) < 0.03) return "1:1";
+        if (Math.abs(ratio - 16 / 9) < 0.04) return "16:9";
+        if (Math.abs(ratio - 9 / 16) < 0.04) return "9:16";
+        if (Math.abs(ratio - 4 / 5) < 0.03) return "4:5";
+        if (Math.abs(ratio - 4 / 3) < 0.03) return "4:3";
+        if (Math.abs(ratio - 3 / 4) < 0.03) return "3:4";
+        function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+        const g = gcd(Math.round(w), Math.round(h));
+        return Math.round(w / g) + ":" + Math.round(h / g);
+      }
+
+      function detectCanvasDimensionsFromHtml(rawHtml, timelineObj) {
+        let w = 0;
+        let h = 0;
+
+        if (timelineObj && timelineObj.canvas_specs && timelineObj.canvas_specs.resolution) {
+          const resParts = String(timelineObj.canvas_specs.resolution).match(/(\d+)\s*[x×]\s*(\d+)/i);
+          if (resParts) {
+            w = parseInt(resParts[1], 10);
+            h = parseInt(resParts[2], 10);
+          }
+        }
+
+        if (!w || !h) {
+          const canvasTagMatch = rawHtml.match(/<canvas\b[^>]*>/i);
+          if (canvasTagMatch) {
+            const tag = canvasTagMatch[0];
+            const wMatch = tag.match(/\bwidth\s*=\s*["']?(\d+)/i);
+            const hMatch = tag.match(/\bheight\s*=\s*["']?(\d+)/i);
+            if (wMatch && hMatch) {
+              w = parseInt(wMatch[1], 10);
+              h = parseInt(hMatch[1], 10);
+            }
+          }
+        }
+
+        if (!w || !h) {
+          const jsW = rawHtml.match(/\b(?:canvas\.width|WIDTH|BASE_W|STAGE_W)\s*=\s*(\d{3,4})/i);
+          const jsH = rawHtml.match(/\b(?:canvas\.height|HEIGHT|BASE_H|STAGE_H)\s*=\s*(\d{3,4})/i);
+          if (jsW && jsH) {
+            w = parseInt(jsW[1], 10);
+            h = parseInt(jsH[1], 10);
+          }
+        }
+
+        if (!w || !h || w < 100 || h < 100) {
+          w = 1080;
+          h = 1080;
+        }
+
+        return {
+          width: computeEvenDimension(w),
+          height: computeEvenDimension(h),
+          ratioLabel: formatRatioLabel(w, h)
+        };
+      }
+
+      function resolveEffectiveCanvasSpec() {
+        const mode = aspectRatioSelect.value;
+        if (mode === "1:1") return { width: 1080, height: 1080, ratioLabel: "1:1" };
+        if (mode === "9:16") return { width: 1080, height: 1920, ratioLabel: "9:16" };
+        if (mode === "16:9") return { width: 1920, height: 1080, ratioLabel: "16:9" };
+        if (mode === "4:5") return { width: 1080, height: 1350, ratioLabel: "4:5" };
+        return { ...detectedAutoCanvasSpec };
+      }
+
+      function getScaledPresetForActiveRatio(resKey) {
+        const tier = BASE_QUALITY_TIERS[resKey] || BASE_QUALITY_TIERS["720p"];
+        const srcW = activeCanvasSpec.width || 1080;
+        const srcH = activeCanvasSpec.height || 1080;
+        const minSide = Math.min(srcW, srcH);
+        const scale = tier.shortSide / minSide;
+        const targetW = computeEvenDimension(srcW * scale);
+        const targetH = computeEvenDimension(srcH * scale);
+        const areaFactor = (targetW * targetH) / (tier.shortSide * tier.shortSide);
+        const estKbPerFrame = Math.max(10, Math.round(tier.baseKb * areaFactor));
+
+        return {
+          width: targetW,
+          height: targetH,
+          jpegQuality: tier.jpegQuality,
+          crf: tier.crf,
+          estKbPerFrame: estKbPerFrame
+        };
+      }
+
+      function applyCanvasAspectRatioToUI() {
+        activeCanvasSpec = resolveEffectiveCanvasSpec();
+        const w = activeCanvasSpec.width;
+        const h = activeCanvasSpec.height;
+        const rLabel = activeCanvasSpec.ratioLabel;
+
+        previewCanvas.width = w;
+        previewCanvas.height = h;
+        canvasAspectBadge.textContent = w + " × " + h + " px (" + rLabel + ")";
+        exportRatioBadge.textContent = "MP4 • " + rLabel;
+
+        previewStageContainer.style.aspectRatio = w + " / " + h;
+        if (h > w) {
+          previewStageContainer.style.maxWidth = "340px";
+        } else if (w > h) {
+          previewStageContainer.style.maxWidth = "600px";
+        } else {
+          previewStageContainer.style.maxWidth = "520px";
+        }
+
+        if (isIframeMode && iframeReady) {
+          try {
+            const iWin = liveHtmlIframe.contentWindow;
+            if (iWin) {
+              iWin.dispatchEvent(new Event("resize"));
+              if (typeof iWin.__STUDIO_STEP_TO__ === "function") {
+                iWin.__STUDIO_STEP_TO__(iframeLastVirtualSec, 1 / 60);
+              }
+            }
+          } catch (e) {}
+        }
+
+        const keys = ["480p", "720p", "1080p", "2k"];
+        const labels = {
+          "480p": "480p Mobile Safe",
+          "720p": "720p HD",
+          "1080p": "1080p FHD",
+          "2k": "2K QHD"
+        };
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          const opt = resolutionSelect.querySelector('option[value="' + k + '"]');
+          if (opt) {
+            const p = getScaledPresetForActiveRatio(k);
+            opt.textContent =
+              labels[k] + " (" + p.width + " × " + p.height + " • ~" + p.estKbPerFrame + " KB/frame)";
+          }
+        }
+      }
+
+      aspectRatioSelect.addEventListener("change", function () {
+        applyCanvasAspectRatioToUI();
+        updateExportEstimates();
+        if (!isIframeMode) {
+          renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, currentTimeSec);
+        }
+      });
+
+      function captureIframeWindowToCanvas(iWin, targetCtx, w, h, sec, stepSec) {
+        if (!iWin) return;
+        if (typeof iWin.renderSceneAtTime === "function") {
+          iWin.renderSceneAtTime(targetCtx, w, h, sec);
+          return;
+        }
+        if (typeof iWin.__STUDIO_STEP_TO__ === "function") {
+          iWin.__STUDIO_STEP_TO__(sec, stepSec || (1 / 60));
+        }
+        const iDoc = iWin.document;
+        if (!iDoc) return;
+        const canvases = iDoc.querySelectorAll("canvas");
+        if (canvases && canvases.length > 0) {
+          targetCtx.fillStyle = "#050810";
+          targetCtx.fillRect(0, 0, w, h);
+          for (let i = 0; i < canvases.length; i++) {
+            const c = canvases[i];
+            if (c.width > 0 && c.height > 0) {
+              targetCtx.drawImage(c, 0, 0, w, h);
+            }
+          }
+        }
+      }
+
+      function renderActiveFrame(ctx, w, h, sec, forceSeek) {
+        if (isIframeMode) {
+          if (!iframeReady) return;
+          try {
+            const iWin = liveHtmlIframe.contentWindow;
+            if (!iWin) return;
+            if (forceSeek && sec < iframeLastVirtualSec - 0.05) {
+              mountPreviewIframe(activeFullHtmlSource, sec);
+              return;
+            }
+            if (typeof iWin.__STUDIO_STEP_TO__ === "function") {
+              iWin.__STUDIO_STEP_TO__(sec, 1 / 60);
+              iframeLastVirtualSec = sec;
+            }
+            if (ctx && ctx !== previewCtx) {
+              captureIframeWindowToCanvas(iWin, ctx, w, h, sec, 1 / 60);
+            }
+          } catch (e) {}
+          return;
+        }
+        if (typeof window.renderSceneAtTime === "function") {
+          window.renderSceneAtTime(ctx, w, h, sec);
+        }
+      }
+
+      function extractCleanEngineScript(rawText) {
+        let trimmed = String(rawText || "").trim();
+        if (!trimmed) return "";
+
+        const scriptRegex = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+        const scriptBlocks = [];
+        let match;
+        while ((match = scriptRegex.exec(trimmed)) !== null) {
+          if (match[1] && match[1].trim()) {
+            scriptBlocks.push(match[1].trim());
+          }
+        }
+
+        if (scriptBlocks.length > 0) {
+          trimmed = scriptBlocks.join("\n\n");
+        } else {
+          trimmed = trimmed.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+        }
+
+        trimmed = trimmed.replace(/\uFFFC\s*\n?\s*\uFFFC\)\s*"\]\s*,/g, '($) lagi.",\n  highlight: ["huruf Y", "tanda dolar ($)"],');
+        trimmed = trimmed.replace(/\uFFFC+/g, "$");
+        return trimmed;
+      }
+
+      function buildStandaloneFullHtml(engineCode) {
+        const w = activeCanvasSpec.width || 1080;
+        const h = activeCanvasSpec.height || 1080;
+        return [
+          "<!DOCTYPE html>",
+          '<html lang="id">',
+          "<head>",
+          '<meta charset="UTF-8">',
+          '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+          "<title>Motion Graphics " + w + "x" + h + "</title>",
+          "<style>",
+          "html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050810; display: flex; align-items: center; justify-content: center; overflow: hidden; }",
+          "canvas { max-width: 100vw; max-height: 100vh; width: auto; height: auto; aspect-ratio: " + w + " / " + h + "; display: block; }",
+          "</style>",
+          "</head>",
+          "<body>",
+          '<canvas id="stage" width="' + w + '" height="' + h + '"></canvas>',
+          "<script>",
+          engineCode,
+          "(function () {",
+          '  const canvas = document.getElementById("stage");',
+          '  const ctx = canvas.getContext("2d");',
+          "  let startTs = null;",
+          "  function loop(now) {",
+          "    if (startTs === null) startTs = now;",
+          "    const dur = (typeof TIMELINE_DATA !== 'undefined' && TIMELINE_DATA.total_duration) ? TIMELINE_DATA.total_duration : 60;",
+          "    const elapsed = ((now - startTs) / 1000) % dur;",
+          "    renderSceneAtTime(ctx, " + w + ", " + h + ", elapsed);",
+          "    requestAnimationFrame(loop);",
+          "  }",
+          "  window.onload = function () { requestAnimationFrame(loop); };",
+          "})();",
+          "<\/script>",
+          "</body>",
+          "</html>"
+        ].join("\n");
+      }
+
+      function compileAndMountEngine(rawInput, options) {
+        const opts = options || {};
+        const rawStr = String(rawInput || "").trim();
+        if (!rawStr) {
+          throw new Error("Kode HTML animasi masih kosong. Tempel kode HTML penuh terlebih dahulu.");
+        }
+
+        const isFullHtmlDoc = /<!doctype\s+html|<html\b|<body\b|<canvas\b/i.test(rawStr);
+        const cleanCode = extractCleanEngineScript(rawStr);
+
+        let compiledDirect = false;
+        let dataObj = null;
+
+        if (cleanCode) {
+          try {
+            const factoryBody =
+              cleanCode +
+              "\nreturn {\n" +
+              "  timelineData: (typeof TIMELINE_DATA !== 'undefined') ? TIMELINE_DATA : window.TIMELINE_DATA,\n" +
+              "  renderFn: (typeof renderSceneAtTime !== 'undefined') ? renderSceneAtTime : window.renderSceneAtTime,\n" +
+              "  sceneFn: (typeof getSceneAtTime !== 'undefined') ? getSceneAtTime : null\n" +
+              "};";
+
+            const factory = new Function(factoryBody);
+            const exported = factory();
+
+            if (exported && exported.timelineData && Array.isArray(exported.timelineData.timeline) && exported.timelineData.timeline.length > 0 && typeof exported.renderFn === "function") {
+              dataObj = exported.timelineData;
+              if (!dataObj.total_duration || Number(dataObj.total_duration) <= 0) {
+                const lastItem = dataObj.timeline[dataObj.timeline.length - 1];
+                dataObj.total_duration = Number(lastItem.end) || 60.0;
+              }
+
+              const detectedSpec = detectCanvasDimensionsFromHtml(rawStr, dataObj);
+              const probeCanvas = document.createElement("canvas");
+              probeCanvas.width = detectedSpec.width;
+              probeCanvas.height = detectedSpec.height;
+              const probeCtx = probeCanvas.getContext("2d");
+
+              const prevTimeline = window.TIMELINE_DATA;
+              const prevRender = window.renderSceneAtTime;
+              const prevSceneFn = window.getSceneAtTime;
+
+              try {
+                window.TIMELINE_DATA = dataObj;
+                window.renderSceneAtTime = exported.renderFn;
+                window.getSceneAtTime = exported.sceneFn;
+                exported.renderFn(probeCtx, detectedSpec.width, detectedSpec.height, 0);
+
+                isIframeMode = false;
+                iframeReady = false;
+                liveHtmlIframe.classList.add("hidden");
+                liveHtmlIframe.removeAttribute("srcdoc");
+                previewCanvas.classList.remove("hidden");
+
+                detectedAutoCanvasSpec = detectedSpec;
+                activeCanvasSpec = resolveEffectiveCanvasSpec();
+                activeEngineSource =
+                  cleanCode +
+                  "\nwindow.TIMELINE_DATA = TIMELINE_DATA;\n" +
+                  "window.renderSceneAtTime = renderSceneAtTime;\n";
+                activeFullHtmlSource = isFullHtmlDoc ? rawStr : buildStandaloneFullHtml(activeEngineSource);
+                compiledDirect = true;
+              } catch (runtimeErr) {
+                window.TIMELINE_DATA = prevTimeline;
+                window.renderSceneAtTime = prevRender;
+                window.getSceneAtTime = prevSceneFn;
+                if (!isFullHtmlDoc) {
+                  throw new Error("Error saat uji render frame awal: " + runtimeErr.message);
+                }
+              }
+            }
+          } catch (parseErr) {
+            if (!isFullHtmlDoc) {
+              throw parseErr;
+            }
+          }
+        }
+
+        /* Mode Sandbox Iframe dengan Virtual Clock Deterministik untuk HTML Animasi Standar */
+        if (!compiledDirect) {
+          if (!isFullHtmlDoc) {
+            throw new Error("Pastikan menempel kode HTML penuh (<!DOCTYPE html>...</html>) atau skrip dengan TIMELINE_DATA & renderSceneAtTime.");
+          }
+
+          const detectedSpec = detectCanvasDimensionsFromHtml(rawStr, null);
+          const durMatch = rawStr.match(/\b(?:total_duration|TOTAL_DURATION|DURATION)\s*[:=]\s*(\d+(?:\.\d+)?)/i);
+          const detectedDur = durMatch ? Math.max(1, parseFloat(durMatch[1])) : 30.0;
+          const titleMatch = rawStr.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+          const docTitle = titleMatch ? titleMatch[1].trim() : "Custom HTML Animation";
+
+          dataObj = {
+            task: docTitle,
+            canvas_specs: {
+              resolution: detectedSpec.width + "x" + detectedSpec.height,
+              aspect_ratio: detectedSpec.ratioLabel,
+              fps: 60
+            },
+            total_duration: detectedDur,
+            timeline: [
+              {
+                id: 1,
+                start: 0.0,
+                end: detectedDur,
+                mood: "live",
+                text: docTitle,
+                highlight: [docTitle],
+                hero3d: "VIRTUAL CLOCK",
+                sub3d: detectedSpec.width + "x" + detectedSpec.height
+              }
+            ]
+          };
+
+          window.TIMELINE_DATA = dataObj;
+          window.getSceneAtTime = null;
+          isIframeMode = true;
+          detectedAutoCanvasSpec = detectedSpec;
+          activeCanvasSpec = resolveEffectiveCanvasSpec();
+          activeFullHtmlSource = rawStr;
+          activeEngineSource = cleanCode;
+
+          previewCanvas.classList.add("hidden");
+          liveHtmlIframe.classList.remove("hidden");
+          mountPreviewIframe(rawStr, 0);
+        }
+
+        if (opts.persist) {
+          try {
+            localStorage.setItem(STORAGE_ENGINE_KEY, rawStr);
+          } catch (storageErr) {}
+        }
+
+        currentTimeSec = 0;
+        isPlaying = Boolean(opts.autoPlay);
+        playPauseIcon.textContent = isPlaying ? "❚❚" : "▶";
+        playPauseText.textContent = isPlaying ? "Jeda" : "Putar";
+        lastFrameTimestamp = performance.now();
+
+        if (uploadedAudioFile) {
+          audioPlayer.pause();
+          audioPlayer.currentTime = 0;
+          if (isPlaying) {
+            audioPlayer.play().catch(function () {});
+          }
+        }
+
+        if (dataObj && dataObj.task) {
+          studioHeaderTitle.textContent = String(dataObj.task).slice(0, 42);
+        } else {
+          studioHeaderTitle.textContent = "Termux Motion Studio";
+        }
+
+        applyCanvasAspectRatioToUI();
+        timelineScrubber.max = String(dataObj.total_duration);
+        buildDynamicPartRanges();
+        buildSegmentCards();
+        updateExportEstimates();
+        syncHudIndicators();
+        if (!isIframeMode) {
+          renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, 0, false);
+        }
+      }
+
+      openPasteModalBtn.addEventListener("click", function () {
+        directCodeEditorCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        animationCodeTextarea.focus();
+      });
+
+      loadSnippetFileInput.addEventListener("change", function (ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          animationCodeTextarea.value = String(reader.result || "");
+          pasteValidationMsg.classList.add("hidden");
+        };
+        reader.readAsText(file);
+        loadSnippetFileInput.value = "";
+      });
+
+      clearSnippetBtn.addEventListener("click", function () {
+        animationCodeTextarea.value = "";
+        pasteValidationMsg.classList.add("hidden");
+        animationCodeTextarea.focus();
+      });
+
+      resetDefaultEngineBtn.addEventListener("click", function () {
+        try {
+          localStorage.removeItem(STORAGE_ENGINE_KEY);
+        } catch (e) {}
+        animationCodeTextarea.value = "";
+        compileAndMountEngine(DEFAULT_ENGINE_SOURCE, { persist: false, autoPlay: false });
+        showStatusBanner("info", "Engine animasi dikembalikan ke template default.");
+      });
+
+      applyAnimationCodeBtn.addEventListener("click", function () {
+        pasteValidationMsg.classList.add("hidden");
+        try {
+          compileAndMountEngine(animationCodeTextarea.value, {
+            persist: persistEngineCheckbox.checked,
+            autoPlay: true
+          });
+          const dataObj = getActiveTimelineData();
+          previewStageContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+          showStatusBanner(
+            "success",
+            "HTML Animasi aktif dengan Virtual Clock Deterministik! Rasio " +
+              activeCanvasSpec.ratioLabel +
+              " (" +
+              activeCanvasSpec.width +
+              "×" +
+              activeCanvasSpec.height +
+              " px • Durasi " +
+              Number(dataObj.total_duration).toFixed(1) +
+              "s)."
+          );
+        } catch (err) {
+          pasteValidationMsg.textContent = "⚠ " + (err && err.message ? err.message : "Format kode HTML animasi tidak valid.");
+          pasteValidationMsg.classList.remove("hidden");
+        }
+      });
+
+      function resolveSceneAt(sec) {
+        const dataObj = getActiveTimelineData();
+        if (typeof window.getSceneAtTime === "function") {
+          return window.getSceneAtTime(sec);
+        }
+        const list = dataObj.timeline;
+        const t = Math.max(0, Math.min(dataObj.total_duration - 0.001, sec));
+        for (let i = 0; i < list.length; i++) {
+          if (t >= list[i].start && t < list[i].end) return list[i];
+        }
+        return list[list.length - 1];
+      }
+
+      function buildDynamicPartRanges() {
+        const dataObj = getActiveTimelineData();
+        const total = Math.max(1, Number(dataObj.total_duration) || 30);
+        const step = 15.0;
+        partRanges = [];
+        partIndexSelect.innerHTML = "";
+        let idx = 0;
+        for (let s = 0; s < total - 0.01; s += step) {
+          const e = Math.min(total, Number((s + step).toFixed(2)));
+          partRanges.push({ start: Number(s.toFixed(2)), end: e });
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          const firstSeg = resolveSceneAt(s + 0.05);
+          opt.textContent =
+            "Bagian " + (idx + 1) + ": " + s.toFixed(1) + "s – " + e.toFixed(1) + "s (" + (firstSeg.hero3d || firstSeg.mood.toUpperCase()) + ")";
+          partIndexSelect.appendChild(opt);
+          idx++;
+        }
+        const fullOpt = durationModeSelect.querySelector('option[value="full"]');
+        if (fullOpt) {
+          fullOpt.textContent = "Full Durasi (0.0s – " + total.toFixed(1) + "s • Seluruh Video)";
+        }
+      }
+
+      function showStatusBanner(type, message) {
+        statusBannerContainer.classList.remove("hidden");
+        statusBanner.className = "flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm shadow-lg";
+        if (type === "error") {
+          statusBanner.classList.add("border-rose-500/50", "bg-rose-950/90", "text-rose-200");
+          statusBannerIcon.textContent = "✕";
+        } else if (type === "warn") {
+          statusBanner.classList.add("border-amber-500/50", "bg-amber-950/90", "text-amber-200");
+          statusBannerIcon.textContent = "⚠";
+        } else if (type === "success") {
+          statusBanner.classList.add("border-emerald-500/50", "bg-emerald-950/90", "text-emerald-200");
+          statusBannerIcon.textContent = "✓";
+        } else {
+          statusBanner.classList.add("border-cyan-500/50", "bg-slate-900/95", "text-cyan-200");
+          statusBannerIcon.textContent = "●";
+        }
+        statusBannerText.textContent = message;
+      }
+
+      closeBannerBtn.addEventListener("click", function () {
+        statusBannerContainer.classList.add("hidden");
+      });
+
+      function formatClock(sec) {
+        const s = Math.max(0, sec);
+        const mins = Math.floor(s / 60);
+        const rem = (s % 60).toFixed(1).padStart(4, "0");
+        return String(mins).padStart(2, "0") + ":" + rem;
+      }
+
+      function syncHudIndicators() {
+        const dataObj = getActiveTimelineData();
+        const scene = resolveSceneAt(currentTimeSec);
+        timelineScrubber.value = currentTimeSec.toFixed(2);
+        currentTimeDisplay.textContent = formatClock(currentTimeSec);
+        totalTimeDisplay.textContent = formatClock(dataObj.total_duration);
+        activeMoodBadge.textContent = (scene.mood || "SCENE").toUpperCase();
+        activeSceneLabel.textContent = "Segmen " + scene.id + " / " + dataObj.timeline.length;
+
+        const cards = segmentListContainer.querySelectorAll("[data-seg-id]");
+        for (let i = 0; i < cards.length; i++) {
+          const cardId = Number(cards[i].getAttribute("data-seg-id"));
+          if (cardId === scene.id) {
+            cards[i].classList.add("border-emerald-500/70", "bg-emerald-500/15");
+            cards[i].classList.remove("border-slate-800", "bg-slate-950/60");
+          } else {
+            cards[i].classList.remove("border-emerald-500/70", "bg-emerald-500/15");
+            cards[i].classList.add("border-slate-800", "bg-slate-950/60");
+          }
+        }
+      }
+
+      function buildSegmentCards() {
+        const dataObj = getActiveTimelineData();
+        segmentListHeading.textContent = "Timeline Adegan (" + dataObj.timeline.length + " Segmen Kontinu)";
+        segmentListContainer.innerHTML = "";
+        dataObj.timeline.forEach(function (seg) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("data-seg-id", String(seg.id));
+          btn.className = "flex flex-col items-start gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-left hover:border-slate-600 transition";
+          const tagTitle = seg.hero3d || seg.visual_vector || (seg.mood || "SCENE").toUpperCase();
+          btn.innerHTML =
+            '<div class="flex w-full items-center justify-between font-mono-code text-[10px] text-slate-400">' +
+            '<span class="font-bold text-emerald-400">#' + String(seg.id).padStart(2, "0") + " • " + tagTitle + "</span>" +
+            "<span>" + seg.start.toFixed(1) + "s–" + seg.end.toFixed(1) + "s</span>" +
+            "</div>" +
+            '<p class="line-clamp-1 text-xs text-slate-200">' + seg.text.replace(/\n/g, " ") + "</p>";
+          btn.addEventListener("click", function () {
+            currentTimeSec = seg.start + 0.05;
+            if (uploadedAudioFile && !isNaN(audioPlayer.duration)) {
+              audioPlayer.currentTime = Math.min(audioPlayer.duration, currentTimeSec);
+            }
+            renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, currentTimeSec, true);
+            syncHudIndicators();
+            updateExportEstimates();
+          });
+          segmentListContainer.appendChild(btn);
+        });
+      }
+
+      function startPreviewLoop() {
+        if (previewRafId !== null) return;
+        lastFrameTimestamp = performance.now();
+        function step(now) {
+          if (isExporting) {
+            previewRafId = null;
+            return;
+          }
+          const dataObj = getActiveTimelineData();
+          const dt = Math.min(0.05, (now - lastFrameTimestamp) / 1000);
+          lastFrameTimestamp = now;
+
+          if (isPlaying) {
+            if (uploadedAudioFile && !audioPlayer.paused && !audioPlayer.ended) {
+              currentTimeSec = audioPlayer.currentTime;
+            } else {
+              currentTimeSec += dt;
+            }
+
+            if (currentTimeSec >= dataObj.total_duration) {
+              currentTimeSec = 0;
+              if (uploadedAudioFile) {
+                audioPlayer.currentTime = 0;
+              }
+              if (isIframeMode) {
+                mountPreviewIframe(activeFullHtmlSource, 0);
+              }
+            } else {
+              renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, currentTimeSec, false);
+            }
+            syncHudIndicators();
+          } else if (!isIframeMode) {
+            renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, currentTimeSec, false);
+          }
+
+          previewRafId = requestAnimationFrame(step);
+        }
+        previewRafId = requestAnimationFrame(step);
+      }
+
+      function stopPreviewLoop() {
+        if (previewRafId !== null) {
+          cancelAnimationFrame(previewRafId);
+          previewRafId = null;
+        }
+      }
+
+      playPauseBtn.addEventListener("click", function () {
+        const dataObj = getActiveTimelineData();
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+          if (currentTimeSec >= dataObj.total_duration - 0.1) {
+            currentTimeSec = 0;
+          }
+          playPauseIcon.textContent = "❚❚";
+          playPauseText.textContent = "Jeda";
+          lastFrameTimestamp = performance.now();
+          if (uploadedAudioFile) {
+            audioPlayer.currentTime = currentTimeSec;
+            audioPlayer.play().catch(function () {});
+          }
+        } else {
+          playPauseIcon.textContent = "▶";
+          playPauseText.textContent = "Putar";
+          if (uploadedAudioFile) {
+            audioPlayer.pause();
+          }
+        }
+        updateExportEstimates();
+      });
+
+      timelineScrubber.addEventListener("input", function () {
+        currentTimeSec = parseFloat(timelineScrubber.value) || 0;
+        if (uploadedAudioFile && !isNaN(audioPlayer.duration)) {
+          audioPlayer.currentTime = Math.min(audioPlayer.duration, currentTimeSec);
+        }
+        renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, currentTimeSec, true);
+        syncHudIndicators();
+        updateExportEstimates();
+      });
+
+      audioUploadInput.addEventListener("change", function (ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        if (uploadedAudioUrl) {
+          URL.revokeObjectURL(uploadedAudioUrl);
+        }
+        uploadedAudioFile = file;
+        uploadedAudioUrl = URL.createObjectURL(file);
+        audioPlayer.src = uploadedAudioUrl;
+        audioFileName.textContent = file.name;
+        clearAudioBtn.classList.remove("hidden");
+        showStatusBanner("success", "Audio narasi siap disinkronkan saat pratinjau maupun ekspor MP4: " + file.name);
+      });
+
+      clearAudioBtn.addEventListener("click", function () {
+        audioPlayer.pause();
+        audioPlayer.removeAttribute("src");
+        if (uploadedAudioUrl) {
+          URL.revokeObjectURL(uploadedAudioUrl);
+        }
+        uploadedAudioFile = null;
+        uploadedAudioUrl = null;
+        audioUploadInput.value = "";
+        audioFileName.textContent = "Belum ada audio";
+        clearAudioBtn.classList.add("hidden");
+      });
+
+      function getTargetTimeRange() {
+        const dataObj = getActiveTimelineData();
+        const mode = durationModeSelect.value;
+        if (mode === "part") {
+          const idx = parseInt(partIndexSelect.value, 10) || 0;
+          return partRanges[idx] || partRanges[0] || { start: 0, end: dataObj.total_duration };
+        }
+        if (mode === "active") {
+          const activeSeg = resolveSceneAt(currentTimeSec);
+          return { start: activeSeg.start, end: activeSeg.end };
+        }
+        return { start: 0.0, end: dataObj.total_duration };
+      }
+
+      function updateExportEstimates() {
+        const resKey = resolutionSelect.value;
+        const preset = getScaledPresetForActiveRatio(resKey);
+        const fps = parseInt(fpsSelect.value, 10) || 30;
+        const range = getTargetTimeRange();
+        const durationSec = Math.max(0.5, range.end - range.start);
+        const totalFrames = Math.ceil(durationSec * fps);
+        const estMemMb = Math.round((totalFrames * preset.estKbPerFrame) / 1024);
+
+        partSelectorWrapper.classList.toggle("hidden", durationModeSelect.value !== "part");
+        estDurationText.textContent = durationSec.toFixed(1) + " detik (" + range.start.toFixed(1) + "s–" + range.end.toFixed(1) + "s)";
+        estFramesText.textContent = totalFrames.toLocaleString("id-ID") + " frame";
+        estMemoryText.textContent = "~" + estMemMb + " MB";
+
+        const thresholdMb = IS_IOS_DEVICE ? 130 : 280;
+        if (estMemMb > thresholdMb) {
+          estMemoryText.className = "font-mono-code font-bold text-amber-400";
+          memoryWarningBox.classList.remove("hidden");
+          memoryWarningMsg.textContent =
+            "Estimasi buffer MEMFS (~" + estMemMb + " MB) melampaui batas aman perangkat (" + thresholdMb + " MB). Untuk mencegah tab memuat ulang di browser mobile, gunakan 720p @ 30 FPS atau mode Per Bagian (15.0s).";
+        } else {
+          estMemoryText.className = "font-mono-code font-bold text-emerald-400";
+          memoryWarningBox.classList.add("hidden");
+        }
+      }
+
+      resolutionSelect.addEventListener("change", updateExportEstimates);
+      fpsSelect.addEventListener("change", updateExportEstimates);
+      durationModeSelect.addEventListener("change", updateExportEstimates);
+      partIndexSelect.addEventListener("change", updateExportEstimates);
+
+      applySafePresetBtn.addEventListener("click", function () {
+        resolutionSelect.value = "720p";
+        fpsSelect.value = "30";
+        durationModeSelect.value = "part";
+        updateExportEstimates();
+        showStatusBanner("info", "Preset aman diterapkan: 720p HD @ 30 FPS dengan pemotongan 15 detik.");
+      });
+
+      cancelExportMp4Btn.addEventListener("click", function () {
+        cancelExportRequested = true;
+        exportProgressLabel.textContent = "Membatalkan proses render...";
+      });
+
+      /**
+       * Membuat Offscreen Iframe khusus ekspor beresolusi penuh (1:1 pixel mapping, DPR=1)
+       * yang dimulai bersih dari t=0 dengan Virtual Clock Deterministik.
+       */
+      function createIsolatedExportIframe(rawHtml, width, height) {
+        return new Promise(function (resolve, reject) {
+          const iframe = document.createElement("iframe");
+          iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
+          iframe.style.cssText =
+            "position:fixed;left:-12000px;top:0;width:" + width + "px;height:" + height +
+            "px;border:0;opacity:0;pointer-events:none;z-index:-1;";
+
+          const timeoutId = setTimeout(function () {
+            reject(new Error("Timeout saat memuat iframe ekspor."));
+          }, 12000);
+
+          iframe.onload = function () {
+            clearTimeout(timeoutId);
+            setTimeout(function () {
+              try {
+                const iWin = iframe.contentWindow;
+                if (iWin) {
+                  iWin.dispatchEvent(new Event("resize"));
+                }
+              } catch (e) {}
+              resolve(iframe);
+            }, 60);
+          };
+
+          iframe.srcdoc = injectVirtualClockShim(rawHtml, 1);
+          document.body.appendChild(iframe);
+        });
+      }
+
+      startExportMp4Btn.addEventListener("click", async function () {
+        if (isExporting) return;
+
+        if (!window.FFmpeg || !window.FFmpeg.createFFmpeg) {
+          showStatusBanner("error", "Pustaka FFmpeg.wasm gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.");
+          return;
+        }
+
+        const resKey = resolutionSelect.value;
+        const preset = getScaledPresetForActiveRatio(resKey);
+        const fps = parseInt(fpsSelect.value, 10) || 30;
+        const range = getTargetTimeRange();
+        const durationSec = Math.max(0.5, range.end - range.start);
+        const totalFrames = Math.ceil(durationSec * fps);
+
+        isExporting = true;
+        cancelExportRequested = false;
+        isPlaying = false;
+        playPauseIcon.textContent = "▶";
+        playPauseText.textContent = "Putar";
+        if (uploadedAudioFile) audioPlayer.pause();
+
+        stopPreviewLoop();
+
+        startExportMp4Btn.disabled = true;
+        startExportMp4Btn.classList.add("opacity-50", "cursor-not-allowed");
+        cancelExportMp4Btn.classList.remove("hidden");
+        exportProgressCard.classList.remove("hidden");
+        exportResultCard.classList.add("hidden");
+        exportProgressBar.style.width = "2%";
+        exportProgressPct.textContent = "2%";
+        exportProgressLabel.textContent = "Memuat core FFmpeg.wasm Single-Thread...";
+
+        let ffmpeg = null;
+        let exportIframe = null;
+        const writtenFiles = [];
+
+        try {
+          ffmpeg = window.FFmpeg.createFFmpeg({
+            log: false,
+            mainName: "main",
+            corePath: "https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js"
+          });
+
+          await ffmpeg.load();
+          if (cancelExportRequested) throw new Error("USER_CANCELLED");
+
+          if (isIframeMode) {
+            exportProgressLabel.textContent = "Menyiapkan kanvas deterministik " + preset.width + "×" + preset.height + "...";
+            exportIframe = await createIsolatedExportIframe(activeFullHtmlSource, preset.width, preset.height);
+          }
+
+          const offCanvas = document.createElement("canvas");
+          offCanvas.width = preset.width;
+          offCanvas.height = preset.height;
+          const offCtx = offCanvas.getContext("2d", { alpha: false });
+          const frameStepSec = 1 / fps;
+
+          for (let f = 0; f < totalFrames; f++) {
+            if (cancelExportRequested) throw new Error("USER_CANCELLED");
+
+            const frameTime = range.start + f * frameStepSec;
+
+            if (isIframeMode && exportIframe && exportIframe.contentWindow) {
+              captureIframeWindowToCanvas(
+                exportIframe.contentWindow,
+                offCtx,
+                preset.width,
+                preset.height,
+                frameTime,
+                frameStepSec
+              );
+            } else {
+              renderActiveFrame(offCtx, preset.width, preset.height, frameTime, false);
+            }
+
+            const frameBlob = await new Promise(function (resolve) {
+              offCanvas.toBlob(resolve, "image/jpeg", preset.jpegQuality);
+            });
+            if (!frameBlob) {
+              throw new Error("Gagal mengenkode frame ke JPEG pada frame ke-" + (f + 1));
+            }
+
+            const frameBuf = new Uint8Array(await frameBlob.arrayBuffer());
+            const fileName = "frame_" + String(f).padStart(5, "0") + ".jpg";
+            ffmpeg.FS("writeFile", fileName, frameBuf);
+            writtenFiles.push(fileName);
+
+            if (f % 3 === 0 || f === totalFrames - 1) {
+              const pct = Math.round(5 + ((f + 1) / totalFrames) * 55);
+              exportProgressBar.style.width = pct + "%";
+              exportProgressPct.textContent = pct + "%";
+              exportProgressLabel.textContent = "Merender frame " + (f + 1) + " / " + totalFrames + "...";
+              await new Promise(function (r) { setTimeout(r, 0); });
+            }
+          }
+
+          let hasAudioInput = false;
+          let audioInputName = "narasi_input.audio";
+          if (uploadedAudioFile) {
+            const extMatch = (uploadedAudioFile.name.match(/\.[a-zA-Z0-9]+$/) || [".mp3"])[0];
+            audioInputName = "narasi_input" + extMatch;
+            const audioBytes = new Uint8Array(await uploadedAudioFile.arrayBuffer());
+            ffmpeg.FS("writeFile", audioInputName, audioBytes);
+            writtenFiles.push(audioInputName);
+            hasAudioInput = true;
+          }
+
+          exportProgressLabel.textContent = "Mengodekan MP4 H.264 (yuv420p)...";
+          ffmpeg.setLogger(function (info) {
+            if (info && typeof info.message === "string") {
+              const match = info.message.match(/frame=\s*(\d+)/);
+              if (match) {
+                const encodedFrames = parseInt(match[1], 10) || 0;
+                const pct = Math.min(98, Math.round(60 + (encodedFrames / totalFrames) * 38));
+                exportProgressBar.style.width = pct + "%";
+                exportProgressPct.textContent = pct + "%";
+              }
+            }
+          });
+
+          const outputName = "output_termux.mp4";
+          const ffmpegArgs = [
+            "-framerate", String(fps),
+            "-i", "frame_%05d.jpg"
+          ];
+
+          if (hasAudioInput) {
+            ffmpegArgs.push(
+              "-ss", range.start.toFixed(3),
+              "-t", durationSec.toFixed(3),
+              "-i", audioInputName
+            );
+          }
+
+          ffmpegArgs.push(
+            "-c:v", "libx264",
+            "-preset", "ultrafast",
+            "-crf", preset.crf,
+            "-pix_fmt", "yuv420p"
+          );
+
+          if (hasAudioInput) {
+            ffmpegArgs.push("-c:a", "aac", "-b:a", "128k", "-shortest");
+          }
+
+          ffmpegArgs.push("-movflags", "+faststart", outputName);
+
+          await ffmpeg.run.apply(ffmpeg, ffmpegArgs);
+
+          const mp4Data = ffmpeg.FS("readFile", outputName);
+          writtenFiles.push(outputName);
+
+          for (let i = 0; i < writtenFiles.length; i++) {
+            try {
+              ffmpeg.FS("unlink", writtenFiles[i]);
+            } catch (e) {}
+          }
+
+          if (lastExportedUrl) {
+            URL.revokeObjectURL(lastExportedUrl);
+          }
+
+          lastExportedBlob = new Blob([mp4Data.buffer], { type: "video/mp4" });
+          lastExportedUrl = URL.createObjectURL(lastExportedBlob);
+          lastExportedFilename = "termux-motion-" + resKey + "-" + fps + "fps.mp4";
+
+          exportedVideoPreview.src = lastExportedUrl;
+          exportedVideoPreview.load();
+          downloadMp4Link.href = lastExportedUrl;
+          downloadMp4Link.download = lastExportedFilename;
+          exportedVideoPreview.style.aspectRatio = preset.width + " / " + preset.height;
+
+          const sizeMb = (lastExportedBlob.size / (1024 * 1024)).toFixed(2);
+          exportResultMeta.textContent = preset.width + "×" + preset.height + " (" + activeCanvasSpec.ratioLabel + ") • " + fps + " FPS • " + sizeMb + " MB";
+
+          exportProgressBar.style.width = "100%";
+          exportProgressPct.textContent = "100%";
+          exportProgressLabel.textContent = "Selesai!";
+          exportResultCard.classList.remove("hidden");
+
+          if (navigator.canShare && typeof File !== "undefined") {
+            const testFile = new File([lastExportedBlob], lastExportedFilename, { type: "video/mp4" });
+            if (navigator.canShare({ files: [testFile] })) {
+              shareVideoBtn.classList.remove("hidden");
+              shareVideoBtn.classList.add("flex");
+            }
+          }
+
+          showStatusBanner("success", "Video MP4 berhasil dirender (" + sizeMb + " MB • " + totalFrames + " frame kontinu).");
+          if (!IS_IOS_DEVICE) {
+            downloadMp4Link.click();
+          }
+        } catch (err) {
+          if (err && err.message === "USER_CANCELLED") {
+            showStatusBanner("warn", "Proses render video dibatalkan oleh pengguna.");
+          } else {
+            showStatusBanner("error", "Terjadi kendala saat ekspor MP4: " + (err && err.message ? err.message : "Error tidak diketahui"));
+          }
+        } finally {
+          if (exportIframe && exportIframe.parentNode) {
+            exportIframe.parentNode.removeChild(exportIframe);
+          }
+          if (ffmpeg) {
+            try {
+              ffmpeg.exit();
+            } catch (e) {}
+          }
+          isExporting = false;
+          startExportMp4Btn.disabled = false;
+          startExportMp4Btn.classList.remove("opacity-50", "cursor-not-allowed");
+          cancelExportMp4Btn.classList.add("hidden");
+          startPreviewLoop();
+        }
+      });
+
+      shareVideoBtn.addEventListener("click", async function () {
+        if (!lastExportedBlob) return;
+        try {
+          const shareFile = new File([lastExportedBlob], lastExportedFilename, { type: "video/mp4" });
+          await navigator.share({
+            files: [shareFile],
+            title: "Termux Motion Video",
+            text: "Video motion graphics dari Termux Motion Studio"
+          });
+        } catch (err) {
+          if (err && err.name !== "AbortError") {
+            showStatusBanner("warn", "Gagal membuka menu berbagi. Gunakan tombol Unduh File MP4.");
+          }
+        }
+      });
+
+      exportPdfBtn.addEventListener("click", function () {
+        try {
+          const dataObj = getActiveTimelineData();
+          const scenes = dataObj.timeline;
+          showStatusBanner("info", "Menyusun Visual Guide PDF (Grid 2×2 untuk " + scenes.length + " segmen)...");
+          const perPage = 4;
+          const totalPages = Math.ceil(scenes.length / perPage);
+          const snapCanvas = document.createElement("canvas");
+          snapCanvas.width = 540;
+          snapCanvas.height = Math.max(240, Math.round(540 * (activeCanvasSpec.height / activeCanvasSpec.width)));
+          const snapCtx = snapCanvas.getContext("2d");
+
+          const pageImages = [];
+          for (let p = 0; p < totalPages; p++) {
+            const pageCanvas = document.createElement("canvas");
+            pageCanvas.width = 1240;
+            pageCanvas.height = 1754;
+            const pCtx = pageCanvas.getContext("2d");
+
+            pCtx.fillStyle = "#ffffff";
+            pCtx.fillRect(0, 0, 1240, 1754);
+
+            pCtx.fillStyle = "#0f172a";
+            pCtx.font = "bold 32px sans-serif";
+            pCtx.textAlign = "center";
+            pCtx.fillText("VISUAL GUIDE - HALAMAN " + (p + 1) + "/" + totalPages, 620, 82);
+
+            for (let slot = 0; slot < perPage; slot++) {
+              const idx = p * perPage + slot;
+              if (idx >= scenes.length) break;
+              const seg = scenes[idx];
+              const midTime = seg.start + (seg.end - seg.start) * 0.55;
+              if (isIframeMode && liveHtmlIframe.contentWindow) {
+                captureIframeWindowToCanvas(liveHtmlIframe.contentWindow, snapCtx, snapCanvas.width, snapCanvas.height, midTime, 1 / 30);
+              } else {
+                renderActiveFrame(snapCtx, snapCanvas.width, snapCanvas.height, midTime, false);
+              }
+
+              const col = slot % 2;
+              const row = Math.floor(slot / 2);
+              const x = 60 + col * 580;
+              const y = 140 + row * 760;
+
+              const drawH = Math.min(540, snapCanvas.height);
+              const drawW = Math.round(drawH * (activeCanvasSpec.width / activeCanvasSpec.height));
+              const offsetX = x + Math.round((540 - drawW) / 2);
+
+              pCtx.drawImage(snapCanvas, offsetX, y, drawW, drawH);
+              pCtx.strokeStyle = "#cbd5e1";
+              pCtx.lineWidth = 2;
+              pCtx.strokeRect(offsetX, y, drawW, drawH);
+
+              pCtx.fillStyle = "#0f172a";
+              pCtx.font = "bold 20px monospace";
+              pCtx.textAlign = "left";
+              pCtx.fillText(
+                "#" + String(seg.id).padStart(2, "0") + " [" + seg.start.toFixed(1) + "s - " + seg.end.toFixed(1) + "s] (" + (seg.mood || "SCENE").toUpperCase() + ")",
+                x,
+                y + 572
+              );
+
+              pCtx.fillStyle = "#334155";
+              pCtx.font = "18px sans-serif";
+              const cleanDesc = seg.text.replace(/\n/g, " ");
+              pCtx.fillText(cleanDesc.slice(0, 62), x, y + 602);
+              if (cleanDesc.length > 62) {
+                pCtx.fillText(cleanDesc.slice(62, 124), x, y + 628);
+              }
+            }
+
+            const dataUrl = pageCanvas.toDataURL("image/jpeg", 0.88);
+            const base64 = dataUrl.split(",")[1];
+            const raw = atob(base64);
+            const bytes = new Uint8Array(raw.length);
+            for (let b = 0; b < raw.length; b++) {
+              bytes[b] = raw.charCodeAt(b);
+            }
+            pageImages.push(bytes);
+          }
+
+          const pdfBlob = buildSimpleJpegPdf(pageImages, 1240, 1754);
+          const pdfUrl = URL.createObjectURL(pdfBlob);
+          const a = document.createElement("a");
+          a.href = pdfUrl;
+          a.download = "file.pdf";
+          a.click();
+          showStatusBanner("success", "Visual Guide PDF (file.pdf) berhasil diunduh.");
+        } catch (err) {
+          showStatusBanner("error", "Gagal membuat PDF Guide: " + err.message);
+        }
+      });
+
+      function buildSimpleJpegPdf(jpegBuffers, imgW, imgH) {
+        const encoder = new TextEncoder();
+        const chunks = [];
+        const offsets = [0];
+        let byteLen = 0;
+
+        function pushStr(str) {
+          const buf = encoder.encode(str);
+          chunks.push(buf);
+          byteLen += buf.length;
+        }
+
+        function pushBytes(u8) {
+          chunks.push(u8);
+          byteLen += u8.length;
+        }
+
+        pushStr("%PDF-1.4\n");
+        const pageCount = jpegBuffers.length;
+        const pageObjIds = [];
+
+        let nextObjId = 3;
+        for (let i = 0; i < pageCount; i++) {
+          pageObjIds.push(nextObjId);
+          nextObjId += 3;
+        }
+
+        offsets[1] = byteLen;
+        pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+        offsets[2] = byteLen;
+        pushStr(
+          "2 0 obj\n<< /Type /Pages /Kids [" +
+            pageObjIds.map(function (id) { return id + " 0 R"; }).join(" ") +
+            "] /Count " + pageCount + " >>\nendobj\n"
+        );
+
+        const pdfW = 595.28;
+        const pdfH = 841.89;
+
+        for (let i = 0; i < pageCount; i++) {
+          const pId = pageObjIds[i];
+          const cId = pId + 1;
+          const imId = pId + 2;
+          const imgData = jpegBuffers[i];
+
+          offsets[pId] = byteLen;
+          pushStr(
+            pId + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pdfW + " " + pdfH + "]" +
+            " /Resources << /XObject << /Im0 " + imId + " 0 R >> >> /Contents " + cId + " 0 R >>\nendobj\n"
+          );
+
+          const streamCmd = "q\n" + pdfW + " 0 0 " + pdfH + " 0 0 cm\n/Im0 Do\nQ\n";
+          offsets[cId] = byteLen;
+          pushStr(cId + " 0 obj\n<< /Length " + streamCmd.length + " >>\nstream\n" + streamCmd + "endstream\nendobj\n");
+
+          offsets[imId] = byteLen;
+          pushStr(
+            imId + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + imgW + " /Height " + imgH +
+            " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + imgData.length + " >>\nstream\n"
+          );
+          pushBytes(imgData);
+          pushStr("\nendstream\nendobj\n");
+        }
+
+        const xrefPos = byteLen;
+        pushStr("xref\n0 " + nextObjId + "\n");
+        pushStr("0000000000 65535 f \n");
+        for (let id = 1; id < nextObjId; id++) {
+          pushStr(String(offsets[id]).padStart(10, "0") + " 00000 n \n");
+        }
+        pushStr("trailer\n<< /Size " + nextObjId + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF");
+
+        return new Blob(chunks, { type: "application/pdf" });
+      }
+
+      exportHtmlBtn.addEventListener("click", function () {
+        const pureHtml = activeFullHtmlSource || buildStandaloneFullHtml(activeEngineSource);
+
+        const blob = new Blob([pureHtml], { type: "text/html" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "animasi.html";
+        a.click();
+        showStatusBanner(
+          "success",
+          "File mandiri animasi.html (" +
+            activeCanvasSpec.width +
+            "×" +
+            activeCanvasSpec.height +
+            " • Rasio " +
+            activeCanvasSpec.ratioLabel +
+            ") berhasil diunduh."
+        );
+      });
+
+      function initStudio() {
+        if (IS_IOS_DEVICE) {
+          deviceBadge.textContent = "iOS / Safari Terdeteksi • Preset Aman 720p 30FPS";
+          resolutionSelect.value = "720p";
+          fpsSelect.value = "30";
+        } else {
+          deviceBadge.textContent = "Desktop / Android • Standar 1080p 60FPS";
+          resolutionSelect.value = "1080p";
+          fpsSelect.value = "60";
+        }
+
+        let restoredSaved = false;
+        try {
+          const savedCode = localStorage.getItem(STORAGE_ENGINE_KEY);
+          if (savedCode && savedCode.trim()) {
+            compileAndMountEngine(savedCode, { persist: false, autoPlay: true });
+            animationCodeTextarea.value = savedCode;
+            restoredSaved = true;
+          }
+        } catch (e) {}
+
+        if (!restoredSaved) {
+          const dataObj = getActiveTimelineData();
+          detectedAutoCanvasSpec = { width: 1080, height: 1080, ratioLabel: "1:1" };
+          activeCanvasSpec = { width: 1080, height: 1080, ratioLabel: "1:1" };
+          activeFullHtmlSource = buildStandaloneFullHtml(activeEngineSource);
+          applyCanvasAspectRatioToUI();
+          timelineScrubber.max = String(dataObj.total_duration);
+          buildDynamicPartRanges();
+          buildSegmentCards();
+          updateExportEstimates();
+          syncHudIndicators();
+          renderActiveFrame(previewCtx, activeCanvasSpec.width, activeCanvasSpec.height, 0, false);
+        }
+
+        startPreviewLoop();
+      }
+
+      window.onload = initStudio;
+    })();
+  </script>
+</body>
+</html>
